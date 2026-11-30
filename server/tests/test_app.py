@@ -1,4 +1,4 @@
-"""Acceptance-oriented smoke/integrity tests for the independent admin backend."""
+"""Admin API integrity tests: auth, CSRF, CRUD, quotes, PDFs, stock, media and content."""
 import io, os, sys, json
 from pathlib import Path
 import pytest
@@ -6,17 +6,14 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import db
-from server import app
+from app import app
+
+from conftest import make_client
 
 @pytest.fixture
 def client(tmp_path,monkeypatch):
-    monkeypatch.setattr(db,'DB_PATH',tmp_path/'test.sqlite3')
-    monkeypatch.setenv('TEH_ADMIN_USERNAME','owner')
-    monkeypatch.setenv('TEH_ADMIN_PASSWORD','A_Temporary_Private_Test_Password_1234!')
-    monkeypatch.setenv('TEH_SEED_DEMO','0')
     monkeypatch.setenv('TEH_PUBLIC_INTAKE','0')
-    with TestClient(app) as c:
-        yield c
+    yield from make_client(tmp_path,monkeypatch)
 
 def login(c):
     r=c.post('/api/auth/login',json={'username':'owner','password':'A_Temporary_Private_Test_Password_1234!'})
@@ -94,7 +91,9 @@ def test_media_content_settings_and_public_gate(client):
     mid=upload.json()['id']
     assert client.get(f'/api/media/{mid}/file').status_code==200
     assert client.delete(f'/api/media/{mid}').status_code==200
-    assert client.post('/api/public/enquiries',json={'name':'Test','email':'test@example.test'}).status_code==503
+    # intake switched off by configuration: a clear 503, never a fake success
+    r=client.post('/api/public/enquiries',json={'name':'Test','email':'test@example.test'},headers={'Origin':'http://testserver'})
+    assert r.status_code==503 and r.json()['ok'] is False
 
 def test_quote_rejects_invalid_amounts(client):
     login(client)

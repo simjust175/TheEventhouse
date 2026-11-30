@@ -1,25 +1,43 @@
-"""The Event House Admin: SQLite persistence and opt-in, clearly labelled demo data."""
+"""The Event House backend: SQLite persistence, additive migrations and opt-in, clearly labelled demo data."""
 from __future__ import annotations
 import os, sqlite3, json, hashlib, secrets
 from pathlib import Path
-from datetime import datetime, timezone, timedelta, date
+from datetime import datetime, timezone, timedelta
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent
 DB_PATH = Path(os.environ.get('TEH_DATABASE', str(ROOT / 'data' / 'admin.sqlite3')))
+SCHEMA_VERSION = 2
 
 
 def utcnow():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+class _Conn(sqlite3.Connection):
+    """A connection that also closes when its `with` block ends (sqlite3's default only commits)."""
+    def __exit__(self, *exc):
+        try:
+            return super().__exit__(*exc)
+        finally:
+            self.close()
+
+
 def connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(str(DB_PATH), timeout=20, isolation_level=None, check_same_thread=False)
+    c = sqlite3.connect(str(DB_PATH), timeout=20, isolation_level=None, check_same_thread=False, factory=_Conn)
     c.row_factory = sqlite3.Row
     c.execute('PRAGMA foreign_keys=ON')
     c.execute('PRAGMA journal_mode=WAL')
     c.execute('PRAGMA busy_timeout=10000')
     return c
+
+
+def uploads_dir() -> Path:
+    p = Path(os.environ.get('TEH_UPLOADS', str(DB_PATH.parent / 'uploads')))
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (
@@ -112,6 +130,80 @@ CREATE TABLE IF NOT EXISTS audit (
 );
 '''
 
+# Version 2: real website intake (basket lines, consent, idempotency, quarantine) and website catalogue publishing.
+# Every step is additive, so an existing prototype database upgrades in place without data loss.
+V2_COLUMNS = {
+    'enquiries': [
+        ('reference', "TEXT"),
+        ('occasion', "TEXT NOT NULL DEFAULT ''"),
+        ('language', "TEXT NOT NULL DEFAULT ''"),
+        ('consent_at', "TEXT"),
+        ('privacy_version', "TEXT NOT NULL DEFAULT ''"),
+        ('source', "TEXT NOT NULL DEFAULT 'admin'"),
+        ('idempotency_key', "TEXT"),
+        ('payload_hash', "TEXT NOT NULL DEFAULT ''"),
+        ('quarantined', "INTEGER NOT NULL DEFAULT 0"),
+        ('quarantine_reason', "TEXT NOT NULL DEFAULT ''"),
+        ('internal_notes', "TEXT NOT NULL DEFAULT ''"),
+    ],
+    'inventory': [
+        ('public_id', "TEXT"),
+        ('web_category', "TEXT NOT NULL DEFAULT ''"),
+        ('blurb', "TEXT NOT NULL DEFAULT ''"),
+        ('details_json', "TEXT NOT NULL DEFAULT '[]'"),
+        ('published', "INTEGER NOT NULL DEFAULT 0"),
+        ('featured', "INTEGER NOT NULL DEFAULT 0"),
+        ('display_order', "INTEGER NOT NULL DEFAULT 0"),
+        # Partner-referral boundary (Phase 1B, not active): always 'in_house' today; 'partner' is reserved.
+        ('fulfilment_type', "TEXT NOT NULL DEFAULT 'in_house'"),
+        ('placeholder', "INTEGER NOT NULL DEFAULT 0"),
+    ],
+}
+V2_SQL = '''
+CREATE UNIQUE INDEX IF NOT EXISTS enquiries_reference ON enquiries(reference) WHERE reference IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS enquiries_idempotency ON enquiries(idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS inventory_public_id ON inventory(public_id) WHERE public_id IS NOT NULL AND public_id!='';
+CREATE TABLE IF NOT EXISTS enquiry_items (
+ id INTEGER PRIMARY KEY, enquiry_id INTEGER NOT NULL REFERENCES enquiries(id) ON DELETE CASCADE,
+ product_id TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT '',
+ quantity INTEGER NOT NULL CHECK(quantity>0 AND quantity<=9999), note TEXT NOT NULL DEFAULT '',
+ inventory_id INTEGER REFERENCES inventory(id) ON DELETE SET NULL,
+ fulfilment_type TEXT NOT NULL DEFAULT 'in_house', position INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS enquiry_items_enquiry ON enquiry_items(enquiry_id);
+CREATE TABLE IF NOT EXISTS catalogue_publications (
+ id INTEGER PRIMARY KEY, version INTEGER NOT NULL UNIQUE, snapshot_json TEXT NOT NULL, item_count INTEGER NOT NULL,
+ actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, published_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS intake_events (
+ id INTEGER PRIMARY KEY, client_hash TEXT NOT NULL, outcome TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS intake_events_client ON intake_events(client_hash,created_at);
+'''
+
+
+def _columns(c, table):
+    return {r[1] for r in c.execute(f'PRAGMA table_info({table})')}
+
+
+def migrate(c):
+    if c.execute('PRAGMA user_version').fetchone()[0] >= SCHEMA_VERSION:
+        return
+    c.execute('BEGIN IMMEDIATE')
+    try:
+        for table, cols in V2_COLUMNS.items():
+            have = _columns(c, table)
+            for name, decl in cols:
+                if name not in have:
+                    c.execute(f'ALTER TABLE {table} ADD COLUMN {name} {decl}')
+        for stmt in [s.strip() for s in V2_SQL.split(';') if s.strip()]:
+            c.execute(stmt)
+        c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
+        c.execute('COMMIT')
+    except Exception:
+        c.execute('ROLLBACK')
+        raise
+
 
 def hash_password(password, salt=None):
     salt = salt or secrets.token_hex(16)
@@ -119,88 +211,101 @@ def hash_password(password, salt=None):
     return salt, hashed
 
 
+def secret_key(c) -> bytes:
+    """HMAC key for form tokens and client hashing. TEH_SECRET_KEY wins; otherwise one is generated once and persisted."""
+    env = os.environ.get('TEH_SECRET_KEY', '')
+    if len(env) >= 32:
+        return env.encode()
+    row = c.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()
+    if row:
+        return row[0].encode()
+    c.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('secret_key',?)", (secrets.token_hex(32),))
+    return c.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()[0].encode()
+
+
 def init_db():
-    c=connect()
-    try:
+    with connect() as c:
         c.executescript(SCHEMA)
+        migrate(c)
         if not c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
             pwd = os.environ.get('TEH_ADMIN_PASSWORD', '')
             if len(pwd) < 12:
                 raise RuntimeError('Set TEH_ADMIN_PASSWORD to a unique password of at least 12 characters on first startup.')
-            salt, hashed=hash_password(pwd)
+            salt, hashed = hash_password(pwd)
             c.execute('INSERT INTO users(username,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?)',
-                      (os.environ.get('TEH_ADMIN_USERNAME', 'owner'),salt,hashed,'owner',utcnow()))
-        for k,v in {'business_name':'The Event House','business_email':'','business_phone':'',
-                    'vat_rate':'8.1','service_regions':'Switzerland','currency':'CHF',
-                    'site_integration_connected':'false'}.items():
-            c.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)',(k,v))
-        for k,v in {'hero': {'headline':'Design the moment, in every detail','subheading':'Event design, florals and curated décor rentals','media_url':'','media_type':'image'},
-                    'services': {'heading':'Every detail, considered'},
-                    'footer': {'contact_text':'Get in touch to begin planning'},
-                    'gallery':{'intro':'A collection of moments'},
-                    'collections':{'intro':'The art of gathering'}}.items():
+                      (os.environ.get('TEH_ADMIN_USERNAME', 'owner'), salt, hashed, 'owner', utcnow()))
+        for k, v in {'business_name': 'The Event House', 'business_email': '', 'business_phone': '',
+                     'vat_rate': '8.1', 'service_regions': 'Switzerland', 'currency': 'CHF',
+                     'site_integration_connected': 'false'}.items():
+            c.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)', (k, v))
+        secret_key(c)
+        for k, v in {'hero': {'headline': 'One place. Every detail. Beautifully considered.', 'subheading': 'Planning, design, florals, décor and more, coordinated in one place', 'media_url': '', 'media_type': 'image'},
+                     'services': {'heading': 'Every detail, considered'},
+                     'footer': {'contact_text': 'Get in touch to begin planning'},
+                     'gallery': {'intro': 'A collection of moments'},
+                     'collections': {'intro': 'The art of gathering'}}.items():
             c.execute('INSERT OR IGNORE INTO site_content(key,draft_json,published_json,updated_at,published_at) VALUES(?,?,?,?,?)',
-                      (k,json.dumps(v),json.dumps(v),utcnow(),None))
-        if os.environ.get('TEH_SEED_DEMO','0')=='1' and not c.execute('SELECT 1 FROM contacts LIMIT 1').fetchone():
+                      (k, json.dumps(v), json.dumps(v), utcnow(), None))
+        if os.environ.get('TEH_SEED_DEMO', '0') == '1' and not c.execute('SELECT 1 FROM contacts LIMIT 1').fetchone():
             seed_demo(c)
-    finally: c.close()
 
 
 def seed_demo(c):
     """Fictional records solely for visual/functional preview, never enabled in production."""
-    now=datetime.now(timezone.utc)
-    def dt(minutes): return (now-timedelta(minutes=minutes)).isoformat(timespec='seconds')
-    people=[('Esther Rosen','esther@example.test'),('Miriam Blum','miriam@example.test'),
-            ('Daniel Levy','daniel@example.test'),('Rachel & David','rachel@example.test'),
-            ('Andrea Keller','andrea@example.test'),('Sophie Martin','sophie@example.test')]
-    for name,email in people:
-        c.execute('INSERT INTO contacts(name,email,created_at,demo) VALUES(?,?,?,1)',(name,email,dt(120)))
-    types=['Wedding','Private celebration','Corporate','Wedding','Gala','Florals','Private celebration','Corporate','Wedding','Wedding','Corporate','Florals']
-    statuses=['new','new','reviewing','quoted','accepted','quoted','new','reviewing','accepted','quoted','closed','closed']
+    now = datetime.now(timezone.utc)
+    def dt(minutes): return (now - timedelta(minutes=minutes)).isoformat(timespec='seconds')
+    people = [('Esther Rosen', 'esther@example.test'), ('Miriam Blum', 'miriam@example.test'),
+              ('Daniel Levy', 'daniel@example.test'), ('Rachel & David', 'rachel@example.test'),
+              ('Andrea Keller', 'andrea@example.test'), ('Sophie Martin', 'sophie@example.test')]
+    for name, email in people:
+        c.execute('INSERT INTO contacts(name,email,created_at,demo) VALUES(?,?,?,1)', (name, email, dt(120)))
+    types = ['Wedding', 'Private celebration', 'Corporate or gala', 'Wedding', 'Corporate or gala', 'Other',
+             'Private celebration', 'Corporate or gala', 'Wedding', 'Wedding', 'Corporate or gala', 'Other']
+    statuses = ['new', 'new', 'reviewing', 'quoted', 'accepted', 'quoted', 'new', 'reviewing', 'accepted', 'quoted', 'closed', 'closed']
     for i in range(12):
-        p=people[i%len(people)]
-        c.execute('''INSERT INTO enquiries(contact_id,name,email,event_type,event_date,location,guest_range,status,created_at,demo)
-                     VALUES(?,?,?,?,?,?,?,?,?,1)''',
-                  (i%6+1,p[0],p[1],types[i],str((now+timedelta(days=i*8+10)).date()),
-                   ['Brussels','Antwerp','Ghent'][i%3],'30-80',statuses[i],dt([10,42,60,220,740,2320,4730,7200,10400,17600,24200,36000][i])))
-    items=[('Crystal candle holders','Candles',40,2500,'candles-01'),('Ivory linen runner','Tablescapes',30,3800,'linen-01'),
-           ('Gold rim charger plates','Tableware',180,1200,'plate-01'),('Bud vase assortment','Florals',80,900,'vase-01'),
-           ('Velvet lounge chairs','Furniture',25,12000,'chair-01'),('Antique brass lantern','Lighting',60,2600,'lantern-01')]
-    for name,cat,qty,price,sku in items:
+        p = people[i % len(people)]
+        c.execute('''INSERT INTO enquiries(contact_id,name,email,event_type,event_date,location,guest_range,status,created_at,demo,reference)
+                     VALUES(?,?,?,?,?,?,?,?,?,1,?)''',
+                  (i % 6 + 1, p[0], p[1], types[i], str((now + timedelta(days=i * 8 + 10)).date()),
+                   ['Zurich', 'Geneva', 'Lucerne'][i % 3], '30 to 80', statuses[i],
+                   dt([10, 42, 60, 220, 740, 2320, 4730, 7200, 10400, 17600, 24200, 36000][i]), f'EH-DEMO-{i + 1:02d}'))
+    items = [('Crystal candle holders', 'Candles', 40, 2500, 'candles-01'), ('Ivory linen runner', 'Tablescapes', 30, 3800, 'linen-01'),
+             ('Gold rim charger plates', 'Tableware', 180, 1200, 'plate-01'), ('Bud vase assortment', 'Florals', 80, 900, 'vase-01'),
+             ('Velvet lounge chairs', 'Furniture', 25, 12000, 'chair-01'), ('Antique brass lantern', 'Lighting', 60, 2600, 'lantern-01')]
+    for name, cat, qty, price, sku in items:
         c.execute('INSERT INTO inventory(name,category,quantity_owned,price_cents,sku,created_at,demo) VALUES(?,?,?,?,?,?,1)',
-                  (name,cat,qty,price,sku,dt(10000)))
-    events=[('Wedding – Rachel & David','Wedding','Brussels',3,'confirmed','/assets/event-wedding.webp'),
-            ('Corporate Gala','Corporate','Antwerp',10,'preparing','/assets/event-gala.webp'),
-            ('Celebration – 50th Birthday','Private celebration','Ghent',18,'confirmed','/assets/event-birthday.webp'),
-            ('Autumn Reception','Corporate','Zurich',21,'confirmed','/assets/event-gala.webp'),
-            ('Garden Wedding','Wedding','Geneva',27,'confirmed','/assets/event-wedding.webp'),
-            ('Private Supper','Private celebration','Basel',36,'confirmed','/assets/event-birthday.webp'),
-            ('Winter Wedding','Wedding','Lausanne',50,'confirmed','/assets/event-wedding.webp')]
-    # Use upcoming dates; screenshot date labels are illustrative.
-    for title,category,city,days,status,image in events:
-        d=str((now+timedelta(days=days)).date())
+                  (name, cat, qty, price, sku, dt(10000)))
+    events = [('Wedding – Rachel & David', 'Wedding', 'Zurich', 3, 'confirmed', '/admin/assets/event-wedding.webp'),
+              ('Corporate Gala', 'Corporate', 'Geneva', 10, 'preparing', '/admin/assets/event-gala.webp'),
+              ('Celebration – 50th Birthday', 'Private celebration', 'Lucerne', 18, 'confirmed', '/admin/assets/event-birthday.webp'),
+              ('Autumn Reception', 'Corporate', 'Zurich', 21, 'confirmed', '/admin/assets/event-gala.webp'),
+              ('Garden Wedding', 'Wedding', 'Geneva', 27, 'confirmed', '/admin/assets/event-wedding.webp'),
+              ('Private Supper', 'Private celebration', 'Basel', 36, 'confirmed', '/admin/assets/event-birthday.webp'),
+              ('Winter Wedding', 'Wedding', 'Lausanne', 50, 'confirmed', '/admin/assets/event-wedding.webp')]
+    for title, category, city, days, status, image in events:
+        d = str((now + timedelta(days=days)).date())
         c.execute('''INSERT INTO events(title,category,city,event_date,status,image,created_at,demo)
-                     VALUES(?,?,?,?,?,?,?,1)''',(title,category,city,d,status,image,dt(3000)))
+                     VALUES(?,?,?,?,?,?,?,1)''', (title, category, city, d, status, image, dt(3000)))
     for i in range(8):
-        st='sent' if i<8 else 'draft'
-        ref=f'TEH-2026-{i+1:03d}'
-        amount=25000*(i+1)
-        vat=round(amount*0.081)
+        ref = f'TEH-2026-{i + 1:03d}'
+        amount = 25000 * (i + 1)
+        vat = round(amount * 0.081)
+        when = dt([45, 650, 2250, 4400, 8700, 16000, 23800, 34000][i])
         c.execute('''INSERT INTO quotes(ref,enquiry_id,contact_id,status,notes,subtotal_cents,tax_cents,total_cents,created_at,updated_at,demo)
-                     VALUES(?,?,?,?,?,?,?,?,?,?,1)''',(ref,i+1,(i%6)+1,st,'Illustrative quote',amount,vat,amount+vat,dt([45,650,2250,4400,8700,16000,23800,34000][i]),dt([45,650,2250,4400,8700,16000,23800,34000][i])))
-        qid=c.execute('SELECT last_insert_rowid()').fetchone()[0]
+                     VALUES(?,?,?,?,?,?,?,?,?,?,1)''', (ref, i + 1, (i % 6) + 1, 'sent', 'Illustrative quote', amount, vat, amount + vat, when, when))
+        qid = c.execute('SELECT last_insert_rowid()').fetchone()[0]
         c.execute('INSERT INTO quote_lines(quote_id,description,quantity,unit_price_cents,amount_cents) VALUES(?,?,?,?,?)',
-                  (qid,'Event styling package',1,amount,amount))
+                  (qid, 'Event styling package', 1, amount, amount))
     for i in range(24):
-        event_id=i%7+1
-        item_id=i%6+1
-        eventday=c.execute('SELECT event_date FROM events WHERE id=?',(event_id,)).fetchone()['event_date']
+        event_id = i % 7 + 1
+        item_id = i % 6 + 1
+        eventday = c.execute('SELECT event_date FROM events WHERE id=?', (event_id,)).fetchone()['event_date']
         c.execute('''INSERT INTO reservations(inventory_id,event_id,start_date,end_date,quantity,status,created_at,demo)
-                     VALUES(?,?,?,?,?,'confirmed',?,1)''',
-                  (item_id,event_id,eventday,eventday,1,dt(150)))
+                     VALUES(?,?,?,?,?,'confirmed',?,1)''', (item_id, event_id, eventday, eventday, 1, dt(150)))
     c.execute('''INSERT INTO collections(title,slug,description,cover,status,display_order,demo)
-                 VALUES('The Floral Edit','floral-edit','Soft blooms, warm candlelight and thoughtful details.','/assets/collections-blooms.webp','published',1,1)''')
+                 VALUES('The Floral Edit','floral-edit','Soft blooms, warm candlelight and thoughtful details.','/admin/assets/collections-blooms.webp','published',1,1)''')
     c.execute('INSERT INTO collections(title,slug,description,status,display_order,demo) VALUES(?,?,?,?,?,1)',
-              ('Timeless Tables','timeless-tables','A refined tablescape collection.','draft',2))
-    for i in [1,2,3,4]: c.execute('INSERT INTO collection_items(collection_id,inventory_id,display_order) VALUES(1,?,?)',(i,i))
-    c.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',('demo_data','true'))
+              ('Timeless Tables', 'timeless-tables', 'A refined tablescape collection.', 'draft', 2))
+    for i in [1, 2, 3, 4]:
+        c.execute('INSERT INTO collection_items(collection_id,inventory_id,display_order) VALUES(1,?,?)', (i, i))
+    c.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', ('demo_data', 'true'))
