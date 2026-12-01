@@ -43,6 +43,27 @@ def client_ip(req: Request) -> str:
     return ip[:64]
 
 
+def allowed_hosts() -> set[str]:
+    """Host names this service answers to: TEH_ALLOWED_HOSTS plus Render's own public hostname (set by Render).
+    Empty means no restriction (local development)."""
+    hosts = {h.strip().lower().rstrip('.') for h in os.environ.get('TEH_ALLOWED_HOSTS', '').split(',') if h.strip()}
+    render = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip().lower()
+    if render:
+        hosts.add(render)
+    return hosts
+
+
+def host_allowed(req: Request) -> bool:
+    """Rejects requests for unknown Host headers, so absolute links (e.g. the owner alert's admin link) and the
+    same-origin checks can never be steered by a forged Host. The health check is exempt for the platform's probe."""
+    hosts = allowed_hosts()
+    if not hosts or req.url.path == '/api/health':
+        return True
+    host = (req.headers.get('host') or '').strip().lower()
+    host = host[1:host.index(']')] if host.startswith('[') and ']' in host else host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+    return host.rstrip('.') in hosts
+
+
 def _mount_point(path: Path) -> Path:
     p = path.resolve()
     while not os.path.ismount(p) and p.parent != p:
@@ -69,6 +90,8 @@ def configuration_problems() -> list[str]:
         problems.append('TEH_SECRET_KEY must be set to at least 32 random characters.')
     if os.environ.get('TEH_SEED_DEMO', '0') == '1':
         problems.append('TEH_SEED_DEMO must be 0 in production.')
+    if not allowed_hosts():
+        problems.append('TEH_ALLOWED_HOSTS must list the public host names (Render adds its own automatically).')
     if not os.environ.get('TEH_DATABASE'):
         problems.append('TEH_DATABASE must point at the persistent disk (e.g. /var/data/admin.sqlite3).')
     elif os.environ.get('TEH_ALLOW_UNMOUNTED_DATA', '0') != '1' and not storage_status()['separate_volume']:

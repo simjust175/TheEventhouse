@@ -51,6 +51,8 @@ ADMIN_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-in
 @app.middleware('http')
 async def security_headers(req: Request, call_next):
     path = req.url.path
+    if not runtime.host_allowed(req):
+        return Response('Unknown host', status_code=400, media_type='text/plain')
     origin = req.headers.get('origin', '').rstrip('/')
     cors = path.startswith('/api/public/') and bool(origin) and origin in public.allowed_origins()
     if cors and req.method == 'OPTIONS':
@@ -111,7 +113,8 @@ def system_check(req: Request, user=Depends(current_user)):
             'session_cookie_secure': runtime.secure_cookies(req), 'trusted_proxy_hops': runtime.proxy_hops(),
             'client_ip_seen': runtime.client_ip(req), 'secret_key_from_env': len(os.environ.get('TEH_SECRET_KEY', '')) >= 32,
             'storage': runtime.storage_status(), 'owner_alerts_configured': notify.configured(), 'owner_alerts': n,
-            'allowed_public_origins': sorted(public.allowed_origins()), 'catalogue_version': live['version'] if live else 0}
+            'allowed_public_origins': sorted(public.allowed_origins()), 'allowed_hosts': sorted(runtime.allowed_hosts()),
+            'alert_link_base': os.environ.get('TEH_PUBLIC_BASE_URL', '') or '(request host)', 'catalogue_version': live['version'] if live else 0}
 
 
 @app.get('/api/system/backup')

@@ -42,6 +42,8 @@ services:
         value: "1"
       - key: TEH_TRUST_PROXY             # verify on staging with /api/system/check (docs/09, step 6)
         value: "1"
+      - key: TEH_ALLOWED_HOSTS           # other Host names are refused; Render adds <service>.onrender.com itself
+        value: the-event-house.ch,www.the-event-house.ch
       - key: TEH_PUBLIC_INTAKE           # stays closed until the owner approves going live
         value: "0"
       - key: TEH_PUBLIC_BASE_URL         # e.g. https://www.<domain>; used for the admin link in alerts

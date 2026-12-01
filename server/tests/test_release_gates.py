@@ -47,7 +47,8 @@ def base(tmp_path, monkeypatch):
     """Intake switch deliberately NOT set: the default must be closed."""
     monkeypatch.delenv('TEH_PUBLIC_INTAKE', raising=False)
     for k in ('TEH_RESEND_API_KEY', 'TEH_NOTIFY_TO', 'TEH_NOTIFY_FROM', 'TEH_PUBLIC_BASE_URL', 'TEH_TRUST_PROXY',
-              'TEH_CLIENT_IP_HEADER', 'TEH_ENV', 'TEH_SECURE_COOKIES', 'TEH_DATABASE'):
+              'TEH_CLIENT_IP_HEADER', 'TEH_ENV', 'TEH_SECURE_COOKIES', 'TEH_DATABASE', 'TEH_ALLOWED_HOSTS',
+              'RENDER_EXTERNAL_HOSTNAME'):
         monkeypatch.delenv(k, raising=False)
     yield from make_client(tmp_path, monkeypatch)
 
@@ -219,7 +220,7 @@ def _boot(tmp_path, monkeypatch, **env):
 
 
 def test_production_refuses_unsafe_configuration(tmp_path, monkeypatch):
-    for k in ('TEH_SECRET_KEY', 'TEH_DATABASE', 'TEH_ALLOW_UNMOUNTED_DATA'):
+    for k in ('TEH_SECRET_KEY', 'TEH_DATABASE', 'TEH_ALLOW_UNMOUNTED_DATA', 'TEH_ALLOWED_HOSTS', 'RENDER_EXTERNAL_HOSTNAME'):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv('TEH_ADMIN_PASSWORD', PASSWORD)
     monkeypatch.setenv('TEH_SEED_DEMO', '0')
@@ -231,9 +232,28 @@ def test_production_refuses_unsafe_configuration(tmp_path, monkeypatch):
         with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40,
                    TEH_DATABASE=str(tmp_path / 'prod.sqlite3')):
             pass
+    # no known public host name: refused (Render supplies its own hostname, so this only trips elsewhere)
+    with pytest.raises(RuntimeError, match='TEH_ALLOWED_HOSTS'):
+        with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40,
+                   TEH_DATABASE=str(tmp_path / 'prod.sqlite3'), TEH_ALLOW_UNMOUNTED_DATA='1'):
+            pass
     with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40, TEH_DATABASE=str(tmp_path / 'prod.sqlite3'),
-               TEH_ALLOW_UNMOUNTED_DATA='1') as c:
+               TEH_ALLOW_UNMOUNTED_DATA='1', RENDER_EXTERNAL_HOSTNAME='testserver') as c:
         assert c.get('/api/health').json()['status'] == 'ok'
+
+
+def test_unknown_host_headers_are_refused_but_the_health_probe_is_not(base, monkeypatch):
+    monkeypatch.setenv('TEH_ALLOWED_HOSTS', 'the-event-house.ch, www.the-event-house.ch')
+    monkeypatch.setenv('RENDER_EXTERNAL_HOSTNAME', 'testserver')
+    assert base.get('/').status_code == 200                        # Render's own hostname
+    for host in ('the-event-house.ch', 'WWW.the-event-house.ch:443', 'the-event-house.ch.'):
+        assert base.get('/', headers={'Host': host}).status_code == 200, host
+    for host in ('evil.example', 'the-event-house.ch.evil.example', '', 'testserver:80:80'):
+        r = base.get('/admin/', headers={'Host': host})
+        assert r.status_code == 400 and r.text == 'Unknown host', host
+    # a forged host cannot reach the API either, and so cannot steer absolute links built from the request
+    assert base.post('/api/auth/login', json={'username': 'owner', 'password': PASSWORD}, headers={'Host': 'evil.example'}).status_code == 400
+    assert base.get('/api/health', headers={'Host': '10.0.0.7:10000'}).status_code == 200  # platform health probe
 
 
 def test_weak_or_example_passwords_are_refused_on_first_start(tmp_path, monkeypatch):
