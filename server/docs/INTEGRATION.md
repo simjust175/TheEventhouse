@@ -39,8 +39,8 @@ Resend is configured, and its real outcome is stored.
 Inventory items carry their website fields. **Publish** stores an immutable version, and the site loads it from
 `/assets/js/catalogue.js`.
 
-- Placeholder and incomplete items (no stock, price, photo, description, category or website ID) are never published.
-- The live catalogue is re-filtered against current stock on every request.
+- Placeholder and incomplete items (no photo, description, category or website ID; rental pieces also need stock and a price) are never published.
+- The live catalogue is re-filtered against current stock on every request. Rental pieces at zero stock are withdrawn; made-to-order and partner pieces (`made_to_order`, `fulfilment_type='partner'`) are never hidden or capped by stock.
 - With nothing published, the site shows its built-in preview listings, labelled as placeholders.
 
 ## 4. Quote → event → inventory
@@ -62,6 +62,17 @@ it is a future step, not a launch blocker.
 - Only JPG, PNG and WebP under 8 MB pass, verified with Pillow and stored under random names.
 - Website copies are WebP, and are served publicly only while they are referenced by the live catalogue.
 
-## 7. Remaining deployment gates
+## 7. Timeouts, retries and error paths
+
+| Step | Limit | On failure |
+|---|---|---|
+| Browser → `POST /api/public/enquiries` | 20 s (`AbortController`), body ≤ 64 KB | The form says the enquiry may not have been sent and keeps the basket and every field. The same `Idempotency-Key` is reused on the next press, so a request that did arrive is never stored twice. |
+| Expired form token / key conflict | one automatic refresh | A second failure is shown to the visitor; nothing is stored. |
+| Intake closed (`TEH_PUBLIC_INTAKE` not `1`) | — | 503 with `code: intake_disabled`; the form says enquiries are temporarily unavailable. |
+| SQLite write | `busy_timeout` 10 s, connection timeout 20 s | 500; the browser shows "not sent" and keeps the input. The enquiry, its basket and its alert record are one transaction. |
+| Owner alert → Resend | 10 s, provider idempotency key per enquiry | Recorded as `failed` with the error; the owner can retry from the enquiry. Alerts left pending by a restart (last 2 days) are resumed at startup. Never reported as sent unless the provider accepted it. |
+| Unknown `Host` header | — | 400 `Unknown host` (except `/api/health`). |
+
+## 8. Remaining deployment gates
 
 See the go-live steps in `docs/09_DEPLOYMENT_RENDER.md` and the client materials in `docs/10_CLIENT_CHECKLIST.md`.

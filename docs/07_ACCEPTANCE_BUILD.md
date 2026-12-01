@@ -59,8 +59,9 @@ python -m uvicorn app:app --host 127.0.0.1 --port 4870
 
 - **Readiness states.** Every inventory item is one of:
   - **Placeholder:** imported design sample, never published.
-  - **Incomplete:** missing a website ID, category, photo, description, a quantity of at least 1, or a price. The admin shows what's missing, and the item is never published.
+  - **Incomplete:** missing a website ID, category, photo or description, or (for rental pieces) a quantity of at least 1 or a price. The admin shows what's missing, and the item is never published.
   - **Ready:** published when marked "Show on website" and the owner presses Publish.
+- **Rental vs made to order.** Rental pieces are counted: at zero stock they leave the website (out of stock) and the basket can't ask for more than the studio owns. Pieces ticked **Made to order** (florals, balloon pieces, personalised items, and partner-supplied pieces) need no stock count or fixed price, are never hidden or capped by stock, and show "Made to order: no stock check" in the enquiry. They are priced in the quotation.
 - **Imported pieces.** The 18 current preview pieces arrive as unpublished placeholders with zero stock and zero price. Nothing about them reads as real.
 - **Live re-check.** The live catalogue is re-checked against stock on every request. Archived, zero-stock or placeholder pieces disappear immediately, and basket caps follow the current quantity. This also applies after a rollback.
 - **Preview mode.** With nothing published, the site shows its built-in preview pieces with the visible "placeholders" notice and no prices. The notice is hidden once a real catalogue is live.
@@ -77,7 +78,9 @@ python -m uvicorn app:app --host 127.0.0.1 --port 4870
 ## 5. Security and operations
 
 - **Behind a proxy:** the client address is read from the right-hand end of `X-Forwarded-For` (`TEH_TRUST_PROXY` hops) or from a trusted edge header. Visitors can't spoof it to dodge limits, and one guesser can't lock out the owner.
-- **`TEH_ENV=production`:** the app refuses to start without `TEH_SECRET_KEY`, with demo data, or with the database outside a mounted persistent disk.
+- **`TEH_ENV=production`:** the app refuses to start without `TEH_SECRET_KEY`, with demo data, without an allowed host name, or with the database outside a mounted persistent disk.
+- **Allowed hosts:** requests for any Host other than `TEH_ALLOWED_HOSTS` and Render's own hostname get 400, so links in owner alerts and the origin checks can't be steered by a forged Host.
+- **CI:** `.github/workflows/ci.yml` runs the backend tests on Python 3.12 (as on Render) and checks that `site/` and the catalogue seed match their sources. No secrets, no deploys.
 - **Uploads:** JPG, PNG or WebP only, under 8 MB, Pillow-verified, stored under random names. Public copies are served only while they're in the live catalogue.
 - **Backups:** `server/backup.py` uses SQLite's online backup, includes the uploads, and writes a manifest of SHA-256 checksums. Restore verifies everything first, takes a safety backup, refuses tampered archives, and can be staged to apply at the next start for Render.
 - **`GET /api/system/check`** (signed in) shows what the running instance sees, without secrets.
@@ -101,8 +104,8 @@ python -m uvicorn app:app --host 127.0.0.1 --port 4870
 
 | Suite | Result |
 |---|---|
-| `server` pytest: intake, security, idempotency, quarantine, catalogue gate, alerts (mocked), proxy/CSRF/cookies, production gates, restart, backup/restore | **36 / 36** |
-| `tools/e2e-acceptance.mjs`: real Chrome against the real backend on a fresh database (details below) | **71 / 71** |
+| `server` pytest: intake, security, idempotency, quarantine, catalogue gate incl. made-to-order, alerts (mocked), proxy/host/CSRF/cookies, no public PII, production gates, restart, backup/restore | **39 / 39** |
+| `tools/e2e-acceptance.mjs`: real Chrome against the real backend on a fresh database (details below) | **73 / 73** |
 | `tools/interaction-test.mjs` desktop 1440 / mobile 390 | **37 / 37**, **36 / 36** |
 | `tools/verify-forms.mjs` | **178 / 178** |
 | `tools/verify-carousel.mjs` | **80 / 80** |
@@ -115,7 +118,7 @@ The browser acceptance run covers the following, on desktop and at 390 px:
 - failure paths that keep input and never show success;
 - a retry with a lost response that creates no duplicate;
 - the owner journey: sign in → review → quote from basket → PDF;
-- the catalogue gate: placeholder → incomplete → ready → publish → zero stock withdraws the piece → rollback;
+- the catalogue gate: placeholder → incomplete → ready → publish → zero stock withdraws the piece → made to order stays requestable → rollback;
 - the owner-alert status without credentials, and the backup download.
 
 The motion suite's 390 px frame-rate check runs under 4× CPU throttling and depends on machine load. It passed in this run. In earlier runs it failed both on this branch and on the unchanged base commit (19–20 fps). This release changes no motion code.

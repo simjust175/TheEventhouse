@@ -77,13 +77,13 @@ pytest -q
 node --check admin/assets/app.js
 ```
 
-36 tests, every one on a throwaway database. Email always goes through a mocked provider, so tests never send real email.
+39 tests, every one on a throwaway database. Email always goes through a mocked provider, so tests never send real email.
 
 | File | Covers |
 |---|---|
 | `test_app.py` | The original admin: login, CSRF, CRUD, money, quote revisions, PDFs, stock overlap, uploads. |
 | `test_public.py` | Public intake: persistence, validation, idempotency, concurrency, origin/CORS, quarantine, rate limit. Also catalogue publish/rollback, quote from basket, and the migration. |
-| `test_release_gates.py` | Release gates: fail-closed intake, owner alerts (not configured / sent once / failure + retry / spam / restart). Also spoof-resistant limits, login lockout, protected routes, CSRF/origin, Secure cookies, upload rejection, production startup refusal, password policy, restart persistence, and backup → restore → tamper refusal including the CLI tools and the staged restore. |
+| `test_release_gates.py` | Release gates: fail-closed intake, owner alerts (not configured / sent once / failure + retry / spam / restart), made-to-order vs out-of-stock pieces, and no customer data or server files on the public surface. Also unknown-host refusal, spoof-resistant limits, login lockout, protected routes, CSRF/origin, Secure cookies, upload rejection, production startup refusal, password policy, restart persistence, and backup → restore → tamper refusal including the CLI tools and the staged restore. |
 
 Browser acceptance: `node ../tools/e2e-acceptance.mjs` (see `../docs/07_ACCEPTANCE_BUILD.md`). All settings are listed in `.env.example`.
 

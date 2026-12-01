@@ -48,6 +48,7 @@ Commands, as configured in `render.yaml`:
 | `TEH_SECURE_COOKIES` | `1` | |
 | `TEH_TRUST_PROXY` | `1` | Number of proxies that append to `X-Forwarded-For`. **Verify in step 6.** |
 | `TEH_CLIENT_IP_HEADER` | unset | Alternative to the above if verification shows a single trusted header (for example `cf-connecting-ip`). |
+| `TEH_ALLOWED_HOSTS` | `the-event-house.ch,www.the-event-house.ch` | Requests for any other Host name get 400, so forged Host headers can't steer links or origin checks. Render's own `<service>.onrender.com` name is added automatically. `/api/health` is exempt for Render's probe. Production refuses to start with no host at all. |
 | `TEH_PUBLIC_INTAKE` | `0` | **The public form stays closed until the owner approves (step 9).** Anything other than `1` means closed. |
 | `TEH_PUBLIC_BASE_URL` | `https://www.<domain>` | Used for the admin link inside owner alerts. |
 | `TEH_RESEND_API_KEY`, `TEH_NOTIFY_TO`, `TEH_NOTIFY_FROM` | from Resend / the studio | Owner alerts. Leave empty until the sending domain is verified. Alerts are then recorded as "not sent". |
@@ -64,6 +65,8 @@ Commands, as configured in `render.yaml`:
    - `production_mode: true` and `problems: []`
    - `request_scheme: "https"` and `session_cookie_secure: true`
    - `storage.separate_volume: true` and `storage.database: "/var/data/admin.sqlite3"`
+   - `allowed_hosts` listing the `onrender.com` name and the two domain names
+   - `curl -H "Host: example.org" https://<service>.onrender.com/` returns `400 Unknown host`
 6. **Verify client-address handling.** This protects the rate limits and the login lockout.
    1. Load `/api/system/check` from two different networks, for example office Wi-Fi and a phone on mobile data. `client_ip_seen` must show each network's real public address.
    2. Repeat with a forged header: `curl -H "X-Forwarded-For: 1.2.3.4" -b <session cookie> https://…/api/system/check`. `client_ip_seen` must **not** change to `1.2.3.4`.
@@ -78,14 +81,16 @@ Commands, as configured in `render.yaml`:
     1. In Render, go to Settings → Custom Domains and add `www.<domain>` and the apex domain.
     2. At the DNS provider, create the records Render shows: a CNAME for `www`, and ALIAS/ANAME or A records for the apex. If the DNS is on Cloudflare, use **DNS only** (grey cloud) until Render has issued the certificate.
     3. Render then provisions HTTPS automatically.
-    4. Set `TEH_PUBLIC_BASE_URL` to the final URL.
+    4. Set `TEH_PUBLIC_BASE_URL` to the final URL. If the final domain differs from `the-event-house.ch`, update `TEH_ALLOWED_HOSTS` too.
+    5. Keep the existing mail records (MX, SPF, DKIM, DMARC) for the studio mailbox untouched when adding the website records.
 11. **(approval) Owner alerts.**
     1. Create a Resend account.
     2. Verify the sending domain. Resend asks for SPF/DKIM DNS records, which is a DNS change.
     3. Set `TEH_RESEND_API_KEY`, `TEH_NOTIFY_TO` (the studio inbox) and `TEH_NOTIFY_FROM` (for example `The Event House <alerts@<domain>>`).
     4. Submit one real test enquiry yourself. The enquiry drawer should show "Owner alert: Emailed …".
     5. Customers are never emailed by the system.
-12. Retire the current static deployment, or point it at Render, so that only one public site exists. The Cloudflare Workers build for this repository already fails on `main`, before and independent of this release.
+12. **(approval) Allow search engines** only once real content and the privacy notice are live: remove `<meta name="robots" content="noindex">` from the four pages in `src/pages`, run `node tools/build.mjs`, commit and redeploy. Until then the staging site stays out of search results, which also keeps the placeholder content unindexed.
+13. Retire the current static deployment, or point it at Render, so that only one public site exists. The Cloudflare Workers build for this repository already fails on `main`, before and independent of this release.
 
 Deploys with a disk restart the single instance, so there's a few seconds of downtime per deploy. Deploy outside busy hours.
 
@@ -115,5 +120,5 @@ In Render, open Events, choose the previous successful deploy, and click Rollbac
 
 ## What has been verified, and what has not
 
-- **Verified locally** (Windows, Python 3.15, fresh databases): every gate and test listed in `docs/07_ACCEPTANCE_BUILD.md`, including fail-closed intake, restart persistence, backup → restore → tamper refusal, production startup refusal, Secure cookies in production mode, spoof-resistant client addresses, and alerts through a mocked provider.
+- **Verified locally** (Windows, Python 3.15, fresh databases): every gate and test listed in `docs/07_ACCEPTANCE_BUILD.md`, including fail-closed intake, the allowed-host check, restart persistence, backup → restore → tamper refusal, production startup refusal, Secure cookies in production mode, spoof-resistant client addresses, and alerts through a mocked provider.
 - **Not verified:** anything on Render itself. That covers the disk mount detection, Render's exact `X-Forwarded-For` behaviour (step 6), HTTPS, SCP access, snapshot retention, Resend delivery, and the custom domain. These belong to the staging rehearsal above.

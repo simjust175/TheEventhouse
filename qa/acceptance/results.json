@@ -1,13 +1,13 @@
 {
   "base": "http://127.0.0.1:4870/",
-  "run": "2026-12-01T14:21:53.448Z",
-  "passed": 71,
-  "total": 71,
+  "run": "2026-12-01T22:02:51.491Z",
+  "passed": 73,
+  "total": 73,
   "results": [
     {
       "name": "owner API login",
       "ok": true,
-      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"Ekglj9kLn0IA0Jfg8kC_Es9y1R9cBGZQF86fWVITbiA\"}"
+      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"6BwsitIKDDt06gbSZ_-V-Mz0Fxq7gFtPbDipwNmLBzQ\"}"
     },
     {
       "name": "desktop: two pieces from different categories in basket",
@@ -42,7 +42,7 @@
     {
       "name": "desktop: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-5PHUJ"
+      "detail": "EH-2612-SDF55"
     },
     {
       "name": "desktop: basket cleared only after success",
@@ -67,12 +67,12 @@
     {
       "name": "desktop: exactly one enquiry stored",
       "ok": true,
-      "detail": "[\"EH-2612-5PHUJ\"]"
+      "detail": "[\"EH-2612-SDF55\"]"
     },
     {
       "name": "desktop: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"availability\":null,\"shortfall"
+      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabi"
     },
     {
       "name": "desktop: stored event details",
@@ -117,7 +117,7 @@
     {
       "name": "mobile: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-LS3RC"
+      "detail": "EH-2612-9AEVL"
     },
     {
       "name": "mobile: basket cleared only after success",
@@ -142,12 +142,12 @@
     {
       "name": "mobile: exactly one enquiry stored",
       "ok": true,
-      "detail": "[\"EH-2612-LS3RC\"]"
+      "detail": "[\"EH-2612-9AEVL\"]"
     },
     {
       "name": "mobile: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"availability\":null,\"shortfall"
+      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabi"
     },
     {
       "name": "mobile: stored event details",
@@ -197,7 +197,7 @@
     {
       "name": "failure: retry confirms the same single enquiry",
       "ok": true,
-      "detail": "[\"EH-2612-4JQAG\"]"
+      "detail": "[\"EH-2612-VPRZS\"]"
     },
     {
       "name": "admin: owner signs in",
@@ -212,7 +212,7 @@
     {
       "name": "admin: list shows piece count",
       "ok": true,
-      "detail": "EH-2612-5PHUJAda desktop mx4sbarjPrivate celebrationBirthday15 Jun 20276 (2 items)Newjust now"
+      "detail": "EH-2612-SDF55Ada desktop mx58rtcvPrivate celebrationBirthday15 Jun 20276 (2 items)Newjust now"
     },
     {
       "name": "admin: detail shows requested pieces and quantities",
@@ -237,7 +237,7 @@
     {
       "name": "admin: quote saved, linked, enquiry marked quoted",
       "ok": true,
-      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-762872\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-12-01T14:21:18+00:00\"}]"
+      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-9467C7\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-12-01T22:02:05+00:00\"}]"
     },
     {
       "name": "admin: private notes saved",
@@ -252,7 +252,7 @@
     {
       "name": "alerts: without credentials the owner alert is shown as not sent (never faked)",
       "ok": true,
-      "detail": "Owner alertNot sent: email alerts are not set up RetryQuotesTEH-2026-762872 · Dr"
+      "detail": "Owner alertNot sent: email alerts are not set up RetryQuotesTEH-2026-9467C7 · Dr"
     },
     {
       "name": "alerts: retry without credentials still reports not sent",
@@ -262,7 +262,7 @@
     {
       "name": "backup: owner can download a backup archive from Settings",
       "ok": true,
-      "detail": "event-house-backup-20261201-142126.tar.gz"
+      "detail": "event-house-backup-20261201-220214.tar.gz"
     },
     {
       "name": "catalogue: status bar shows the preview listings and their placeholders",
@@ -282,7 +282,7 @@
     {
       "name": "catalogue: a piece without a price is Incomplete and says what is missing",
       "ok": true,
-      "detail": "Amber Hurricane Candle mx4sbarjamber-candleCandles & lighting24CHF 0.00IncompleteNeeds priceActive"
+      "detail": "Amber Hurricane Candle mx58rtcvamber-candleCandles & lighting24CHF 0.00IncompleteNeeds priceActive"
     },
     {
       "name": "catalogue: incomplete pieces cannot be published",
@@ -302,7 +302,7 @@
     {
       "name": "catalogue: public Collection shows only the published real piece",
       "ok": true,
-      "detail": "Amber Hurricane Candle mx4sbarj"
+      "detail": "Amber Hurricane Candle mx58rtcv"
     },
     {
       "name": "catalogue: \"placeholders\" notice hidden for a real catalogue",
@@ -316,6 +316,16 @@
     },
     {
       "name": "catalogue: zero-stock piece is not offered on the website",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: a made-to-order piece needs no stock count and stays Ready",
+      "ok": true,
+      "detail": "Amber Hurricane Candle mx58rtcvamber-candleCandles & lightingMade to orderCHF 12.50Ready · on websiteActive"
+    },
+    {
+      "name": "catalogue: a made-to-order piece stays on the website and is not capped by stock",
       "ok": true,
       "detail": ""
     },
