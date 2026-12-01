@@ -20,11 +20,11 @@ OCCASIONS = {  # optional, more specific occasion inside the full enquiry form
     'other': 'Something else',
 }
 GUEST_RANGES = {'under-30': 'Up to 30', '30-80': '30 to 80', '80-150': '80 to 150', '150-plus': '150+'}
-SERVICES = {
-    'planning': 'Planning & coordination', 'design': 'Event design & styling', 'styling': 'Styling & décor',
-    'rentals': 'Décor & furniture rentals', 'florals': 'Florals', 'balloons': 'Balloons',
+SERVICES = {  # labels exactly as approved on the enquiry form
+    'planning': 'Event planning', 'design': 'Event design', 'styling': 'Styling & décor',
+    'rentals': 'Rentals', 'florals': 'Florals', 'balloons': 'Balloon arrangements',
     'lighting-sound': 'Lighting & sound', 'personalised': 'Personalised items',
-    'tableware': 'Table settings & premium tableware',
+    'tableware': 'Premium disposable tableware',
 }
 LANGUAGES = {'English', 'Deutsch', 'Français', 'Italiano'}
 # Catalogue categories shown on collection.html (ids are stable; tabs only appear when items exist).
