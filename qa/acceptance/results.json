@@ -1,0 +1,308 @@
+{
+  "base": "http://127.0.0.1:4870/",
+  "run": "2026-11-30T23:37:11.944Z",
+  "passed": 60,
+  "total": 60,
+  "results": [
+    {
+      "name": "owner API login",
+      "ok": true,
+      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"wijEifqvXOFRkbVEtjf9RjKPeNeFM5mrb_WTywR75Vw\"}"
+    },
+    {
+      "name": "desktop: two pieces from different categories in basket",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: quantities changed in drawer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: enquiry page lists both pieces",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "desktop: empty submit shows field errors and posts nothing",
+      "ok": true,
+      "detail": "[\"Please tell us your name.\",\"Please enter a valid email address.\",\"Please confirm we may reply to you.\"]"
+    },
+    {
+      "name": "desktop: consent is required",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: consent error clears once ticked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: success shows server reference",
+      "ok": true,
+      "detail": "EH-2612-RDB93"
+    },
+    {
+      "name": "desktop: basket cleared only after success",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: selection column confirms what was sent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: success copy says it is not a booking",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: no horizontal overflow on confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop: exactly one enquiry stored",
+      "ok": true,
+      "detail": "[\"EH-2612-RDB93\"]"
+    },
+    {
+      "name": "desktop: stored basket lines and quantities",
+      "ok": true,
+      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"availability\":null,\"shortfall\":false},{\"id\":2,\"e"
+    },
+    {
+      "name": "desktop: stored event details",
+      "ok": true,
+      "detail": "{\"date\":\"2027-06-15\",\"g\":\"30 to 80\",\"o\":\"Birthday\",\"t\":\"Private celebration\"}"
+    },
+    {
+      "name": "desktop: stored services",
+      "ok": true,
+      "detail": "[\"Planning & coordination\",\"Décor & furniture rentals\",\"Florals\",\"Lighting & sound\"]"
+    },
+    {
+      "name": "mobile: two pieces from different categories in basket",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: quantities changed in drawer",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: enquiry page lists both pieces",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "mobile: empty submit shows field errors and posts nothing",
+      "ok": true,
+      "detail": "[\"Please tell us your name.\",\"Please enter a valid email address.\",\"Please confirm we may reply to you.\"]"
+    },
+    {
+      "name": "mobile: consent is required",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: consent error clears once ticked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: success shows server reference",
+      "ok": true,
+      "detail": "EH-2612-TZPGE"
+    },
+    {
+      "name": "mobile: basket cleared only after success",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: selection column confirms what was sent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: success copy says it is not a booking",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: no horizontal overflow on confirmation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: exactly one enquiry stored",
+      "ok": true,
+      "detail": "[\"EH-2612-TZPGE\"]"
+    },
+    {
+      "name": "mobile: stored basket lines and quantities",
+      "ok": true,
+      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"availability\":null,\"shortfall\":false},{\"id\":4,\"e"
+    },
+    {
+      "name": "mobile: stored event details",
+      "ok": true,
+      "detail": "{\"date\":\"2027-06-15\",\"g\":\"30 to 80\",\"o\":\"Birthday\",\"t\":\"Private celebration\"}"
+    },
+    {
+      "name": "mobile: stored services",
+      "ok": true,
+      "detail": "[\"Planning & coordination\",\"Décor & furniture rentals\",\"Florals\",\"Lighting & sound\"]"
+    },
+    {
+      "name": "failure: network error shows an error, not success",
+      "ok": true,
+      "detail": "We could not confirm that your enquiry was received.Please check your connection and press “Send enquiry” again. If the first attempt did arrive, it will not be sent twice."
+    },
+    {
+      "name": "failure: basket kept after error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failure: form data kept after error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failure: server error says \"not been sent\"",
+      "ok": true,
+      "detail": "Your enquiry has not been sent.Something went wrong on our side. Your details are still here: please try again."
+    },
+    {
+      "name": "failure: server field error shown on the field",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failure: lost response is not shown as success",
+      "ok": true,
+      "detail": "We could not confirm that your enquiry was received.Please check your connection and press “Send enquiry” again. If the first attempt did arrive, it will not be sent twice."
+    },
+    {
+      "name": "failure: server did store the lost-response attempt",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failure: retry confirms the same single enquiry",
+      "ok": true,
+      "detail": "[\"EH-2612-AWFUM\"]"
+    },
+    {
+      "name": "admin: owner signs in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin: enquiry listed with its reference",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin: list shows piece count",
+      "ok": true,
+      "detail": "EH-2612-RDB93Ada desktop mx3wpsr1Private celebrationBirthday15 Jun 20276 (2 items)Newjust now"
+    },
+    {
+      "name": "admin: detail shows requested pieces and quantities",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin: detail shows consent and services",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin: quote pre-filled from the basket",
+      "ok": true,
+      "detail": "{\"descs\":[\"Amber Glass Candle\",\"Linen Tablecloth\"],\"qtys\":[\"2\",\"4\"]}"
+    },
+    {
+      "name": "admin: live total matches (25 + 140 + 650 = 815, +8.1% VAT)",
+      "ok": true,
+      "detail": "SubtotalCHF 815.00Discount− CHF 0.00VAT (8.1%)CHF 66.02TotalCHF 881.02"
+    },
+    {
+      "name": "admin: quote saved, linked, enquiry marked quoted",
+      "ok": true,
+      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-0BF801\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-11-30T23:36:47+00:00\"}]"
+    },
+    {
+      "name": "admin: private notes saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin: quotation PDF downloads",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: status bar shows built-in listings and placeholders",
+      "ok": true,
+      "detail": "WEBSITE CATALOGUEThe website shows its built-in listings18 items marked “Show on website” · changes not yet published · 18 placeholder listings to replace with client-approved records · 2 without a photo Publish to website"
+    },
+    {
+      "name": "catalogue: publish creates a live version",
+      "ok": true,
+      "detail": "WEBSITE CATALOGUELive on the website: version 1, 18 items18 items marked “Show on website” · 17 placeholder listings to replace with client-approved records · 2 without a photoLive version Built-in website listingsv1 · 18 items · 01 Dec 2026 Publish to website"
+    },
+    {
+      "name": "catalogue: public Collection page shows the published name",
+      "ok": true,
+      "detail": "Limestone Urn Vase | Amber Hurricane Candle mx3wpsr1 | Crystal Stemware | Speckled Ceramic Vessels"
+    },
+    {
+      "name": "catalogue: basket cannot exceed owned stock (24)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: enquiry page has no horizontal overflow",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "mobile: error alert visible and within the viewport width",
+      "ok": true,
+      "detail": "{\"x\":16.640625,\"y\":165.9375,\"width\":356.71875,\"height\":116.046875}"
+    },
+    {
+      "name": "mobile: service options are ≥ 40px touch targets",
+      "ok": true,
+      "detail": "[41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375]"
+    },
+    {
+      "name": "home: grouped service taxonomy shown",
+      "ok": true,
+      "detail": "[\"Planning & design\",\"Florals & balloons\",\"Décor & rentals\",\"Lighting & sound\",\"Table settings\",\"Personalised details\"]"
+    },
+    {
+      "name": "mobile: homepage has no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: admin enquiry drawer fits the phone",
+      "ok": true,
+      "detail": "{\"x\":0,\"y\":0,\"width\":390,\"height\":844}"
+    },
+    {
+      "name": "no page errors or console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

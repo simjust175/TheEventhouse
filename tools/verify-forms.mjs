@@ -36,7 +36,8 @@ const panel = (p) => p.evaluate(() => {
 });
 const state = (p, scope) => p.evaluate((scope) => {
   const root = document.querySelector(scope);
-  return [...root.querySelectorAll('.pick')].map((t) => {
+  // the optional 'Specific occasion' picker is checked separately; positions stay Occasion / Date / Guests
+  return [...root.querySelectorAll('.pick')].filter((t) => t.parentNode.querySelector('[data-picked]').id !== 'f-occasion').map((t) => {
     const n = t.parentNode.querySelector('[data-picked]');
     return { text: t.querySelector('.pick__text').textContent, value: n.value, exp: t.getAttribute('aria-expanded') };
   });
@@ -242,11 +243,11 @@ if (want('flow')) {
   await jump(p, () => { const f = document.querySelector('.form fieldset'); return f.getBoundingClientRect().top + scrollY - 140; });
   await wait(p, 600);
   await p.screenshot({ path: 'qa/forms/after/enquiry-prefilled-1440.png', clip: { x: 0, y: 0, width: 1440, height: 900 } });
-  // submit the demo form: summary repeats the chosen values in words
+  // submit for real: the confirmation repeats the chosen values in words, with the server's reference
   await p.fill('#f-name', 'Test Visitor'); await p.fill('#f-email', 'visitor@example.com'); await p.check('[name=consent]');
-  await p.locator('.form button[type=submit]').click(); await wait(p, 800);
+  await p.locator('.form button[type=submit]').click(); await p.locator('.enq__done').waitFor({ timeout: 15000 }).catch(() => {});
   const done = await p.evaluate(() => document.querySelector('.enq__done')?.innerText || '');
-  check('flow: demo summary lists Wedding, Tuesday 15 June 2027, 80 to 150 (nothing sent)', /Wedding/.test(done) && /Tuesday 15 June 2027/.test(done) && /80 to 150/.test(done) && /not sent anything/.test(done), done.slice(0, 160));
+  check('flow: confirmation lists Wedding, Tuesday 15 June 2027, 80 to 150 and a server reference', /Wedding/.test(done) && /Tuesday 15 June 2027/.test(done) && /80 to 150/.test(done) && /EH-\d{4}-[A-Z2-9]{5}/.test(done), done.slice(0, 160));
   check('flow: no JavaScript errors', errs.length === 0, errs);
   await ctx.close();
 }
@@ -276,7 +277,7 @@ if (want('enquiry')) for (const [W, H] of [[1440, 900], [768, 1024]]) {
   const lab = await p.evaluate(() => ['f-type', 'f-date', 'f-guests'].map((id) => { const n = document.getElementById(id), l = n.closest('.field').querySelector('label'); return document.getElementById(l.htmlFor)?.classList.contains('pick'); }));
   check(`${tag} enquiry: field labels point at (and open) the new triggers`, lab.every(Boolean), lab);
   await jump(p, () => { const f = document.getElementById('f-type').closest('.field'); return f.getBoundingClientRect().top + scrollY - 160; }); await wait(p, 500);
-  await p.locator('label[for]', { hasText: 'Occasion' }).click(); await wait(p, 300);
+  await p.locator('label[for]', { hasText: /^Occasion$/ }).click(); await wait(p, 300);
   let g = await panel(p);
   check(`${tag} enquiry: clicking the label opens Occasion below the field, visible, uncovered`, g && g.inView && g.covered === 0 && g.side === 'bottom', g);
   await p.locator('.pick-pop.is-open [role=option]', { hasText: 'Private celebration' }).click(); await wait(p, 250);
@@ -293,7 +294,7 @@ if (want('enquiry')) for (const [W, H] of [[1440, 900], [768, 1024]]) {
   // when the page cannot scroll the field that low (it sits near the top), shorten the window instead
   const tb = await p.evaluate(() => document.getElementById('f-guests').closest('.field').querySelector('.pick').getBoundingClientRect().bottom);
   if (tb < H - 60) { await p.setViewportSize({ width: W, height: Math.round(tb + 40) }); await wait(p, 500); }
-  await p.locator('.form .pick--select').nth(1).click(); await wait(p, 320);
+  await p.locator('#f-guests').locator('xpath=..').locator('.pick').click(); await wait(p, 320);
   g = await panel(p);
   check(`${tag} enquiry: near the bottom edge the panel flips above the field`, g && g.inView && g.side === 'top' && g.covered === 0, g);
   await p.keyboard.press('Escape'); await wait(p, 250);
@@ -333,10 +334,10 @@ if (want('mobile')) for (const [W, H] of [[390, 844], [390, 640], [360, 740]]) {
   let s = await state(p, '.form');
   check(`${tag} sheet: tapping an option selects it and closes the sheet; scroll released`, s[0].value === 'corporate' && !(await panel(p)) && (await p.evaluate(() => getComputedStyle(document.body).overflow)) !== 'hidden', s[0]);
   // dismiss by scrim and by the close button
-  await p.locator('.form .pick--select').nth(1).tap(); await wait(p, 450);
+  await p.locator('#f-guests').locator('xpath=..').locator('.pick').tap(); await wait(p, 450);
   await p.touchscreen.tap(W / 2, 40); await wait(p, 450);
   const scrimClosed = !(await panel(p));
-  await p.locator('.form .pick--select').nth(1).tap(); await wait(p, 450);
+  await p.locator('#f-guests').locator('xpath=..').locator('.pick').tap(); await wait(p, 450);
   await p.locator('.pick-pop.is-open [data-pick-close]').tap(); await wait(p, 450);
   check(`${tag} sheet: tapping the backdrop or the close button dismisses`, scrimClosed && !(await panel(p)));
   // calendar sheet
