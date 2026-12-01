@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 DB_PATH = Path(os.environ.get('TEH_DATABASE', str(ROOT / 'data' / 'admin.sqlite3')))
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def utcnow():
@@ -180,6 +180,17 @@ CREATE TABLE IF NOT EXISTS intake_events (
 );
 CREATE INDEX IF NOT EXISTS intake_events_client ON intake_events(client_hash,created_at);
 '''
+# v3: one owner alert per enquiry, with its real delivery outcome (never assumed).
+V3_SQL = '''
+CREATE TABLE IF NOT EXISTS notifications (
+ id INTEGER PRIMARY KEY, enquiry_id INTEGER NOT NULL REFERENCES enquiries(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','sending','sent','failed','not_configured')),
+ attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '', provider_id TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL, updated_at TEXT NOT NULL, sent_at TEXT,
+ UNIQUE(enquiry_id, kind)
+);
+CREATE INDEX IF NOT EXISTS notifications_status ON notifications(status);
+'''
 
 
 def _columns(c, table):
@@ -196,13 +207,30 @@ def migrate(c):
             for name, decl in cols:
                 if name not in have:
                     c.execute(f'ALTER TABLE {table} ADD COLUMN {name} {decl}')
-        for stmt in [s.strip() for s in V2_SQL.split(';') if s.strip()]:
+        for stmt in [s.strip() for s in (V2_SQL + ';' + V3_SQL).split(';') if s.strip()]:
             c.execute(stmt)
         c.execute(f'PRAGMA user_version={SCHEMA_VERSION}')
         c.execute('COMMIT')
     except Exception:
         c.execute('ROLLBACK')
         raise
+
+
+PLACEHOLDER_PASSWORDS = ('USE_A_STRONG', 'CHOOSE_YOUR_OWN', 'YOUR_OWN_LONG', 'CHANGE_ME', 'PASSWORD')
+
+
+def password_problem(pw: str) -> str | None:
+    """None when acceptable: 12+ characters mixing three character types, or a 20+ character passphrase."""
+    if len(pw) < 12:
+        return 'Use at least 12 characters.'
+    if any(pw.upper().startswith(x) for x in PLACEHOLDER_PASSWORDS):
+        return 'Replace the example password from the documentation with your own.'
+    kinds = sum(any(f(ch) for ch in pw) for f in (str.islower, str.isupper, str.isdigit, lambda ch: not ch.isalnum()))
+    if len(pw) < 20 and kinds < 3:
+        return 'Mix upper and lower case, digits or symbols, or use a passphrase of 20+ characters.'
+    if len(set(pw)) < 6:
+        return 'Use a less repetitive password.'
+    return None
 
 
 def hash_password(password, salt=None):
@@ -229,8 +257,9 @@ def init_db():
         migrate(c)
         if not c.execute('SELECT 1 FROM users LIMIT 1').fetchone():
             pwd = os.environ.get('TEH_ADMIN_PASSWORD', '')
-            if len(pwd) < 12:
-                raise RuntimeError('Set TEH_ADMIN_PASSWORD to a unique password of at least 12 characters on first startup.')
+            problem = password_problem(pwd)
+            if problem:
+                raise RuntimeError('Set TEH_ADMIN_PASSWORD to a strong, unique password on first startup. ' + problem)
             salt, hashed = hash_password(pwd)
             c.execute('INSERT INTO users(username,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?)',
                       (os.environ.get('TEH_ADMIN_USERNAME', 'owner'), salt, hashed, 'owner', utcnow()))

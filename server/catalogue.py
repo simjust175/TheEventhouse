@@ -1,4 +1,13 @@
-"""Owner workflow: website catalogue publishing and enquiry → quotation preparation (authenticated)."""
+"""Owner workflow: website catalogue publishing and enquiry → quotation preparation (authenticated).
+
+Catalogue release gate: only items that are real stock can reach the website. An item is
+  placeholder  — imported design placeholder (not client stock); never published
+  incomplete   — missing something a real listing needs (website ID, category, photo, description,
+                 a quantity of at least 1, a price); never published
+  ready        — publishable; it appears once "Show on website" is ticked and the owner publishes.
+The live catalogue is also re-checked against current inventory on every request, so a piece that is
+archived, set to zero stock or flagged as a placeholder after publishing disappears immediately.
+"""
 from __future__ import annotations
 import json, re
 from pathlib import Path
@@ -6,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 import db
 from db import utcnow
 from common import (current_user, one, rows, log, json_obj, int_in, WEB_CATEGORIES, WEB_CATEGORY_IDS)
+import notify
 
 router = APIRouter()
 SITE_IMG = db.REPO / 'site' / 'assets' / 'img'
@@ -31,21 +41,65 @@ def details_list(value):
         return []
 
 
+def readiness(it: dict) -> dict:
+    """{'state': 'placeholder'|'incomplete'|'ready', 'missing': [...]} for one inventory row."""
+    missing = []
+    if not SLUG_RE.fullmatch(it.get('public_id') or ''):
+        missing.append('website ID')
+    if it.get('web_category') not in WEB_CATEGORY_IDS:
+        missing.append('website category')
+    if not it.get('image'):
+        missing.append('photo')
+    if not (it.get('blurb') or it.get('description') or '').strip():
+        missing.append('description')
+    if (it.get('quantity_owned') or 0) < 1:
+        missing.append('quantity owned')
+    if (it.get('price_cents') or 0) < 1:
+        missing.append('price')
+    if it.get('status') != 'active':
+        missing.append('active status')
+    state = 'placeholder' if it.get('placeholder') else ('incomplete' if missing else 'ready')
+    return {'state': state, 'missing': missing}
+
+
 def build_snapshot(c):
-    items = rows(c.execute("""SELECT * FROM inventory WHERE published=1 AND status='active' AND public_id IS NOT NULL AND public_id!=''
-                              ORDER BY display_order, id"""))
+    """(snapshot, included rows, excluded): excluded lists items marked for the website that cannot be published."""
+    marked = rows(c.execute("SELECT * FROM inventory WHERE published=1 AND status='active' ORDER BY display_order, id"))
+    items, excluded = [], []
+    for it in marked:
+        r = readiness(it)
+        if r['state'] == 'ready':
+            items.append(it)
+        else:
+            excluded.append({'id': it['id'], 'name': it['name'], **r})
     products = []
     for it in items:
         p = {'id': it['public_id'], 'name': it['name'], 'cat': it['web_category'] if it['web_category'] in WEB_CATEGORY_IDS else 'decor',
              'img': it['image'] or None, 'blurb': it['blurb'] or it['description'][:400], 'details': details_list(it['details_json'])}
         if it['featured']:
             p['featured'] = True
-        if it['quantity_owned'] > 0:
-            p['max'] = it['quantity_owned']  # an enquiry can never request more pieces than the studio owns
+        p['max'] = it['quantity_owned']  # an enquiry can never request more pieces than the studio owns
         products.append(p)
+    return {'categories': _categories(products), 'products': products}, items, excluded
+
+
+def _categories(products):
     used = {p['cat'] for p in products}
-    categories = [{'id': k, 'label': v} for k, v in WEB_CATEGORIES if k in used]
-    return {'categories': categories, 'products': products}, items
+    return [{'id': k, 'label': v} for k, v in WEB_CATEGORIES if k in used]
+
+
+def live_products(c, snap: dict) -> dict:
+    """A published snapshot filtered by today's stock: archived, zero-stock or placeholder pieces are withheld and
+    quantity caps follow the current quantity owned. Rollbacks to older versions go through the same filter."""
+    current = {r['public_id']: r for r in c.execute(
+        "SELECT public_id,status,placeholder,quantity_owned FROM inventory WHERE public_id IS NOT NULL AND public_id!=''")}
+    products = []
+    for p in snap.get('products', []):
+        r = current.get(p.get('id'))
+        if not r or r['status'] != 'active' or r['placeholder'] or r['quantity_owned'] < 1:
+            continue
+        products.append({**p, 'max': r['quantity_owned']})
+    return {'categories': _categories(products), 'products': products}
 
 
 def live_publication(c):
@@ -60,18 +114,19 @@ def live_publication(c):
 @router.get('/api/catalogue/status')
 def catalogue_status(user=Depends(current_user)):
     with db.connect() as c:
-        snap, items = build_snapshot(c)
+        snap, items, excluded = build_snapshot(c)
         live = live_publication(c)
+        live_now = live_products(c, json.loads(live['snapshot_json'])) if live else None
         pubs = rows(c.execute('SELECT version,item_count,published_at FROM catalogue_publications ORDER BY version DESC LIMIT 20'))
-        totals = c.execute("""SELECT COUNT(*) AS all_items,
-                                SUM(CASE WHEN placeholder=1 AND published=1 THEN 1 ELSE 0 END) AS placeholders,
-                                SUM(CASE WHEN published=1 AND (image IS NULL OR image='') THEN 1 ELSE 0 END) AS no_image,
-                                SUM(CASE WHEN published=1 AND (public_id IS NULL OR public_id='') THEN 1 ELSE 0 END) AS no_id
-                              FROM inventory WHERE status='active'""").fetchone()
+        everything = rows(c.execute("SELECT * FROM inventory WHERE status='active'"))
+    states = {it['id']: {**readiness(it), 'on_website': bool(it['published'])} for it in everything}
+    count = lambda st: sum(1 for v in states.values() if v['state'] == st)
     pending = (json.loads(live['snapshot_json']) != snap) if live else bool(snap['products'])
-    return {'live': {k: live[k] for k in ('version', 'item_count', 'published_at')} if live else None,
-            'ready_count': len(snap['products']), 'placeholder_count': totals['placeholders'] or 0,
-            'missing_image_count': totals['no_image'] or 0, 'missing_id_count': totals['no_id'] or 0,
+    return {'live': {**{k: live[k] for k in ('version', 'item_count', 'published_at')},
+                     'showing': len(live_now['products'])} if live else None,
+            'ready_count': len(snap['products']), 'placeholder_count': count('placeholder'),
+            'incomplete_count': count('incomplete'), 'publishable_count': count('ready'),
+            'excluded': excluded[:50], 'readiness': states,
             'unpublished_changes': pending, 'publications': pubs, 'seed_available': SEED.is_file()}
 
 
@@ -80,14 +135,15 @@ def catalogue_publish(user=Depends(current_user)):
     with db.connect() as c:
         c.execute('BEGIN IMMEDIATE')
         try:
-            snap, _ = build_snapshot(c)
+            snap, _, excluded = build_snapshot(c)
             if not snap['products']:
-                raise HTTPException(409, 'Nothing to publish: mark at least one active item “Show on website” with a website ID.')
+                raise HTTPException(409, 'Nothing to publish yet: no item is both marked “Show on website” and complete real stock '
+                                         '(placeholders and incomplete items are never published).')
             version = c.execute('SELECT COALESCE(MAX(version),0)+1 FROM catalogue_publications').fetchone()[0]
             c.execute('INSERT INTO catalogue_publications(version,snapshot_json,item_count,actor_user_id,published_at) VALUES(?,?,?,?,?)',
                       (version, json.dumps(snap, ensure_ascii=False), len(snap['products']), user['id'], utcnow()))
             c.execute("INSERT INTO settings(key,value) VALUES('catalogue_live_version',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(version),))
-            log(c, user, 'publish', 'catalogue', version, {'items': len(snap['products'])})
+            log(c, user, 'publish', 'catalogue', version, {'items': len(snap['products']), 'withheld': len(excluded)})
             c.execute('COMMIT')
         except Exception:
             c.execute('ROLLBACK')
@@ -123,7 +179,8 @@ def image_options(user=Depends(current_user)):
 
 @router.post('/api/catalogue/import-site')
 def import_site_listings(user=Depends(current_user)):
-    """Copy the website's built-in listings into inventory as clearly flagged placeholders the owner then edits."""
+    """Copy the website's built-in listings into inventory as flagged placeholders (not on the website) the owner then
+    replaces with real names, photos, prices and quantities before unticking "Placeholder"."""
     if not SEED.is_file():
         raise HTTPException(404, 'No website catalogue seed found')
     seed = json.loads(SEED.read_text(encoding='utf-8'))
@@ -137,7 +194,7 @@ def import_site_listings(user=Depends(current_user)):
                 cat = p.get('cat') if p.get('cat') in WEB_CATEGORY_IDS else 'decor'
                 c.execute('''INSERT INTO inventory(name,sku,category,description,quantity_owned,price_cents,status,image,created_at,
                                public_id,web_category,blurb,details_json,published,featured,display_order,placeholder)
-                             VALUES(?,?,?,?,0,0,'active',?,?,?,?,?,?,1,?,?,1)''',
+                             VALUES(?,?,?,?,0,0,'active',?,?,?,?,?,?,0,?,?,1)''',
                           (str(p.get('name', p['id']))[:250], '', LABELS.get(cat, 'Decor'), '', p.get('img') or '', utcnow(),
                            p['id'], cat, str(p.get('blurb', ''))[:600], json.dumps([str(x) for x in p.get('details', [])][:8]),
                            1 if p.get('featured') else 0, i))
@@ -173,7 +230,7 @@ def enquiry_detail(id: int, user=Depends(current_user)):
             e['services'] = json.loads(e.get('services_json') or '[]')
         except ValueError:
             e['services'] = []
-        items = rows(c.execute('''SELECT ei.*, i.price_cents, i.quantity_owned, i.status AS inventory_status
+        items = rows(c.execute('''SELECT ei.*, i.price_cents, i.quantity_owned, i.status AS inventory_status, i.placeholder
                                   FROM enquiry_items ei LEFT JOIN inventory i ON i.id=ei.inventory_id
                                   WHERE ei.enquiry_id=? ORDER BY ei.position, ei.id''', (id,)))
         for it in items:
@@ -182,7 +239,28 @@ def enquiry_detail(id: int, user=Depends(current_user)):
             it['shortfall'] = bool(av and av['owned'] and it['quantity'] > av['available'])
         e['items'] = items
         e['quotes'] = rows(c.execute('SELECT id,ref,status,total_cents,created_at FROM quotes WHERE enquiry_id=? ORDER BY id DESC', (id,)))
+        e['notification'] = notify.status_for(c, id)
     return e
+
+
+@router.post('/api/enquiries/{id}/notify')
+def enquiry_notify_retry(id: int, req: Request, user=Depends(current_user)):
+    """Owner-triggered retry of a failed or unconfigured new-enquiry alert. Never re-sends a delivered one."""
+    with db.connect() as c:
+        e = one(c, 'enquiries', id)
+        if e['quarantined']:
+            raise HTTPException(409, 'Held enquiries do not send alerts.')
+        n = notify.status_for(c, id)
+        if n and n['status'] == 'sent':
+            raise HTTPException(409, 'The alert for this enquiry was already delivered.')
+        if not n:
+            notify.create(c, id)
+        else:
+            c.execute("UPDATE notifications SET status='pending' WHERE enquiry_id=? AND kind=? AND status!='sending'", (id, notify.KIND))
+        log(c, user, 'retry alert', 'enquiries', id)
+    status = notify.deliver(id, str(req.base_url))
+    with db.connect() as c:
+        return {'status': status, 'notification': notify.status_for(c, id)}
 
 
 @router.patch('/api/enquiries/{id}/triage')

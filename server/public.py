@@ -5,13 +5,17 @@ Design rules (see docs/07_ACCEPTANCE_BUILD.md):
 - Retries are safe: the browser sends one Idempotency-Key per enquiry; a replay returns the original reference.
 - Suspected spam is quarantined (stored, hidden from the main list), never silently discarded.
 - No raw IP addresses are stored; rate limiting uses a keyed hash.
+- Intake is closed unless TEH_PUBLIC_INTAKE=1 is set explicitly (fail closed).
+- Each saved, non-quarantined enquiry gets exactly one owner alert record (see notify.py).
 """
 from __future__ import annotations
 import os, re, json, time, hmac, hashlib, secrets, sqlite3, unicodedata
 from datetime import date, timedelta
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, FileResponse
+from starlette.background import BackgroundTask
 import db
+import notify, runtime
 from db import utcnow
 from common import (EVENT_TYPES, OCCASIONS, GUEST_RANGES, SERVICES, LANGUAGES, is_email, same_origin, session_user)
 
@@ -57,9 +61,7 @@ def text(value, limit, multiline=False):
 
 
 def client_hash(req: Request, key: bytes) -> str:
-    ip = req.client.host if req.client else 'unknown'
-    if os.environ.get('TEH_TRUST_PROXY', '0') == '1':
-        ip = (req.headers.get('x-forwarded-for', '').split(',')[0].strip() or ip)
+    ip = runtime.client_ip(req)
     return hmac.new(key, ('ip:' + ip).encode(), hashlib.sha256).hexdigest()[:32]
 
 
@@ -87,7 +89,8 @@ def enquiry_token():
 
 
 def intake_enabled():
-    return os.environ.get('TEH_PUBLIC_INTAKE', '1') == '1'
+    """Fail closed: only an explicit TEH_PUBLIC_INTAKE=1 opens the public form."""
+    return os.environ.get('TEH_PUBLIC_INTAKE', '0').strip() == '1'
 
 
 def validate(d: dict):
@@ -271,6 +274,8 @@ async def public_enquiry(req: Request):
                              VALUES(?,?,?,?,?,?,?,?,?)''',
                           (eid, it['product_id'], inv['name'] if inv else it['name'], it['category'], it['quantity'], it['note'],
                            inv['id'] if inv else None, inv['fulfilment_type'] if inv else 'in_house', pos))
+            if not quarantined:  # suspected spam never alerts the owner
+                notify.create(c, eid)
             c.execute('INSERT INTO intake_events(client_hash,outcome,created_at) VALUES(?,?,?)',
                       (who, 'quarantined' if quarantined else 'accepted', created))
             c.execute('INSERT INTO audit(actor_user_id,action,entity,entity_id,details,created_at) VALUES(NULL,?,?,?,?,?)',
@@ -287,8 +292,9 @@ async def public_enquiry(req: Request):
         except Exception:
             c.execute('ROLLBACK')
             raise
+    alert = None if quarantined else BackgroundTask(notify.deliver, eid, str(req.base_url))
     return JSONResponse({'ok': True, 'reference': ref, 'received_at': created, 'items': len(data['items'])},
-                        status_code=201, headers=NO_STORE)
+                        status_code=201, headers=NO_STORE, background=alert)
 
 
 def _iso(ts: float) -> str:
@@ -304,13 +310,19 @@ def live_catalogue(c):
     return live_publication(c)
 
 
+def live_snapshot(c, pub):
+    from catalogue import live_products
+    return live_products(c, json.loads(pub['snapshot_json']))
+
+
 @router.get('/api/public/catalogue')
 def public_catalogue():
     with db.connect() as c:
         pub = live_catalogue(c)
     if not pub:
         return JSONResponse({'live': False}, headers={'Cache-Control': 'no-cache'})
-    snap = json.loads(pub['snapshot_json'])
+    with db.connect() as c:
+        snap = live_snapshot(c, pub)
     return JSONResponse({'live': True, 'version': pub['version'], 'published_at': pub['published_at'], **snap},
                         headers={'Cache-Control': 'no-cache'})
 
@@ -320,10 +332,10 @@ def catalogue_script():
     """Overrides the static placeholder file of the same path when the backend serves the website."""
     with db.connect() as c:
         pub = live_catalogue(c)
+        snap = live_snapshot(c, pub) if pub else None
     if not pub:
         js = '/* No catalogue has been published from the admin yet: the built-in catalogue in products.js is shown. */\n'
     else:
-        snap = json.loads(pub['snapshot_json'])
         dump = lambda v: json.dumps(v, ensure_ascii=False).replace('</', '<\\/')
         js = (f'/* Live catalogue v{pub["version"]}, published {pub["published_at"]} from The Event House admin. */\n'
               f'window.TEH_CATEGORIES = {dump(snap["categories"])};\n'

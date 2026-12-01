@@ -6,8 +6,9 @@ Routes
   /api/public/...        website intake and live catalogue (see public.py)
   /api/...               authenticated admin API
 
-Nothing is silently simulated: there is no outgoing email, payment or partner routing.
-Demo records are opt-in (TEH_SEED_DEMO=1) and labelled as such.
+Nothing is silently simulated. The only outgoing email is the owner's new-enquiry alert (notify.py), sent only
+when configured and recorded with its real outcome; there is no customer email, payment or partner routing.
+Demo records are opt-in (TEH_SEED_DEMO=1) and labelled as such. Production gates: runtime.py.
 """
 from __future__ import annotations
 import os, re, io, json, time, secrets, hashlib, hmac, sqlite3
@@ -24,7 +25,8 @@ from reportlab.pdfgen import canvas
 import db
 from db import ROOT, REPO, connect, init_db, hash_password, utcnow
 from common import (rows, one, clean, int_in, valid_date, email_addr, json_obj, log, current_user, WEB_CATEGORY_IDS)
-import public, catalogue
+import public, catalogue, notify, runtime, backup
+import threading
 
 ADMIN = ROOT / 'admin'
 SITE = Path(os.environ.get('TEH_SITE_DIR', str(REPO / 'site')))
@@ -32,7 +34,11 @@ SITE = Path(os.environ.get('TEH_SITE_DIR', str(REPO / 'site')))
 
 @asynccontextmanager
 async def lifespan(app):
+    runtime.check_startup()  # production refuses to start on ephemeral storage, demo data or a missing secret
+    backup.apply_pending_restore()  # a restore staged with tools/restore.py --on-next-start
     init_db()
+    # alerts interrupted by a restart are retried without delaying startup or health checks
+    threading.Thread(target=notify.retry_due, daemon=True, name='alert-retry').start()
     yield
 
 app = FastAPI(title='The Event House', docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -91,7 +97,40 @@ def health():
     with connect() as c:
         live = catalogue.live_publication(c)
     return {'status': 'ok', 'app': 'event-house', 'public_intake_enabled': public.intake_enabled(),
-            'catalogue_version': live['version'] if live else 0}
+            'catalogue_version': live['version'] if live else 0, 'owner_alerts_configured': notify.configured()}
+
+
+@app.get('/api/system/check')
+def system_check(req: Request, user=Depends(current_user)):
+    """Deployment self-check for the owner/engineer: what this running instance actually sees (no secrets)."""
+    with connect() as c:
+        n = {r['status']: r['count'] for r in c.execute('SELECT status, COUNT(*) AS count FROM notifications GROUP BY status')}
+        live = catalogue.live_publication(c)
+    return {'production_mode': runtime.is_production(), 'problems': runtime.configuration_problems(),
+            'public_intake_enabled': public.intake_enabled(), 'request_scheme': req.url.scheme,
+            'session_cookie_secure': runtime.secure_cookies(req), 'trusted_proxy_hops': runtime.proxy_hops(),
+            'client_ip_seen': runtime.client_ip(req), 'secret_key_from_env': len(os.environ.get('TEH_SECRET_KEY', '')) >= 32,
+            'storage': runtime.storage_status(), 'owner_alerts_configured': notify.configured(), 'owner_alerts': n,
+            'allowed_public_origins': sorted(public.allowed_origins()), 'catalogue_version': live['version'] if live else 0}
+
+
+@app.get('/api/system/backup')
+def system_backup(user=Depends(current_user)):
+    """Download a verified backup (database + uploads) so the owner keeps an off-site copy."""
+    import tempfile
+    from starlette.background import BackgroundTask
+    tmp = tempfile.NamedTemporaryFile(prefix='teh-backup-', suffix='.tar.gz', delete=False)
+    try:
+        with tmp:
+            backup.write_backup(tmp)
+    except Exception:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
+    with connect() as c:
+        log(c, user, 'download backup', 'system')
+    name = 'event-house-backup-' + datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S') + '.tar.gz'
+    return FileResponse(tmp.name, media_type='application/gzip', filename=name,
+                        background=BackgroundTask(lambda: Path(tmp.name).unlink(missing_ok=True)))
 
 
 _LOGIN_ATTEMPTS = {}
@@ -100,7 +139,7 @@ _LOGIN_ATTEMPTS = {}
 @app.post('/api/auth/login')
 async def login(req: Request, response: Response):
     data = json_obj(await req.json()); username = clean(data.get('username', ''), 100); pw = str(data.get('password', ''))
-    ip = req.client.host if req.client else 'unknown'
+    ip = runtime.client_ip(req)  # behind a proxy the socket address is the proxy's, shared by every visitor
     recent = [t for t in _LOGIN_ATTEMPTS.get(ip, []) if time.time() - t < 300]
     if len(recent) >= 8:
         raise HTTPException(429, 'Too many attempts; try again later')
@@ -116,7 +155,7 @@ async def login(req: Request, response: Response):
         c.execute('INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES(?,?,?,?)',
                   (hashlib.sha256(tok.encode()).hexdigest(), rec['id'], csrf,
                    (datetime.now(timezone.utc) + timedelta(hours=12)).isoformat(timespec='seconds')))
-    secure = req.url.scheme == 'https' or os.environ.get('TEH_SECURE_COOKIES', '0') == '1'
+    secure = runtime.secure_cookies(req)
     response.set_cookie('teh_session', tok, httponly=True, samesite='strict', secure=secure, max_age=12 * 3600, path='/')
     return {'username': username, 'role': rec['role'], 'csrf': csrf}
 

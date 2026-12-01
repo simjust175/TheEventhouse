@@ -57,7 +57,7 @@ def test_submission_is_persisted_with_basket_and_visible_to_owner(client):
     assert 'idempotency_key' not in lst[0]
     d = client.get(f"/api/enquiries/{lst[0]['id']}/detail").json()
     assert d['email'] == 'anna.muster@example.ch' and d['event_type'] == 'Wedding' and d['guest_range'] == '80 to 150'
-    assert d['services'] == ['Florals', 'Lighting & sound', 'Table settings & premium tableware']
+    assert d['services'] == ['Florals', 'Lighting & sound', 'Premium disposable tableware']
     assert d['language'] == 'Deutsch' and d['consent_at'] and d['source'] == 'website' and d['privacy_version'] == 'draft-2026-12'
     assert d['message'] == 'Warm candlelight, <b>white</b> florals.\nSecond line.'  # stored verbatim; the admin escapes on output
     assert [(i['product_id'], i['quantity']) for i in d['items']] == [('limestone-urn', 4), ('crystal-stemware', 120)]
@@ -192,8 +192,15 @@ def test_catalogue_publish_path_feeds_the_website(client):
     assert client.post('/api/catalogue/publish').status_code == 409  # nothing marked for the website yet
     client.post('/api/catalogue/import-site')
     st = client.get('/api/catalogue/status').json()
-    assert st['ready_count'] == 18 and st['placeholder_count'] == 18 and st['unpublished_changes'] is True
+    # imported design placeholders are never publishable, even when ticked for the website
+    assert st['ready_count'] == 0 and st['placeholder_count'] == 18 and st['publishable_count'] == 0
     inv = {x['public_id']: x for x in client.get('/api/records/inventory?limit=250').json()['items']}
+    assert all(x['published'] == 0 and x['quantity_owned'] == 0 and x['price_cents'] == 0 for x in inv.values())
+    client.patch(f"/api/records/inventory/{inv['menu-card']['id']}", json={'published': 1})
+    r = client.post('/api/catalogue/publish')
+    assert r.status_code == 409 and 'placeholders' in r.json()['detail']
+    st = client.get('/api/catalogue/status').json()
+    assert st['excluded'][0]['name'] == 'Deckle-Edge Menu Card' and st['excluded'][0]['state'] == 'placeholder'
     # upload a real photo and use it for one item
     from PIL import Image
     buf = io.BytesIO(); Image.new('RGB', (1600, 1200), (200, 180, 160)).save(buf, format='JPEG'); buf.seek(0)
@@ -202,10 +209,16 @@ def test_catalogue_publish_path_feeds_the_website(client):
     media_value = opts['media'][0]['value']
     assert media_value.startswith('/media/') and 'vase-plinth' in opts['site']
     stem = media_value.split('/')[-1]
-    r = client.patch(f"/api/records/inventory/{inv['limestone-urn']['id']}",
-                     json={'name': 'Travertine Urn', 'image': media_value, 'quantity_owned': 6, 'placeholder': 0, 'web_category': 'decor'})
+    urn_id = inv['limestone-urn']['id']
+    # real name and photo but no stock or price yet: incomplete, still not publishable
+    r = client.patch(f"/api/records/inventory/{urn_id}",
+                     json={'name': 'Travertine Urn', 'image': media_value, 'placeholder': 0, 'web_category': 'decor', 'published': 1})
     assert r.status_code == 200, r.text
-    client.patch(f"/api/records/inventory/{inv['menu-card']['id']}", json={'published': 0})
+    st = client.get('/api/catalogue/status').json()
+    assert st['readiness'][str(urn_id)] == {'state': 'incomplete', 'missing': ['quantity owned', 'price'], 'on_website': True}
+    assert client.post('/api/catalogue/publish').status_code == 409
+    assert client.patch(f"/api/records/inventory/{urn_id}", json={'quantity_owned': 6, 'price_cents': 4500}).status_code == 200
+    assert client.get('/api/catalogue/status').json()['readiness'][str(urn_id)]['state'] == 'ready'
     assert client.patch(f"/api/records/inventory/{inv['amber-candle']['id']}", json={'image': '../../etc/passwd'}).status_code == 422
     assert client.patch(f"/api/records/inventory/{inv['amber-candle']['id']}", json={'public_id': 'limestone-urn'}).status_code == 409
     # unpublished upload is private
@@ -213,7 +226,8 @@ def test_catalogue_publish_path_feeds_the_website(client):
     assert client.get(f'/media/{stem}-sm.webp').status_code == 404
     login(client)
     pub = client.post('/api/catalogue/publish').json()
-    assert pub['live']['version'] == 1 and pub['live']['item_count'] == 17 and pub['unpublished_changes'] is False
+    assert pub['live']['version'] == 1 and pub['live']['item_count'] == 1 and pub['unpublished_changes'] is False
+    assert [x['name'] for x in pub['excluded']] == ['Deckle-Edge Menu Card']  # the placeholder stayed off the website
     client.cookies.clear()
     js = client.get('/assets/js/catalogue.js').text
     assert 'window.TEH_PRODUCTS' in js and 'Travertine Urn' in js and 'menu-card' not in js
@@ -231,9 +245,18 @@ def test_catalogue_publish_path_feeds_the_website(client):
     assert client.get(f'/api/enquiries/{eid}/detail').json()['items'][0]['name'] == 'Travertine Urn'
     # the live image cannot be deleted from the library
     assert client.delete(f"/api/media/{m['id']}").status_code == 409
-    # roll back to the website's built-in catalogue
+    # stock and catalogue stay consistent: at zero stock the piece leaves the live website at once
+    assert client.patch(f"/api/records/inventory/{urn_id}", json={'quantity_owned': 0}).status_code == 200
+    assert client.get('/api/public/catalogue').json()['products'] == []
+    assert client.get('/api/catalogue/status').json()['live']['showing'] == 0
+    # a later quantity change is reflected in the cap without republishing
+    client.patch(f"/api/records/inventory/{urn_id}", json={'quantity_owned': 3})
+    assert client.get('/api/public/catalogue').json()['products'][0]['max'] == 3
+    # roll back to the website's built-in catalogue, and forward again
     assert client.post('/api/catalogue/live', json={'version': 0}).json()['live'] is None
     assert 'TEH_PRODUCTS' not in client.get('/assets/js/catalogue.js').text
+    assert client.post('/api/catalogue/live', json={'version': 1}).json()['live']['showing'] == 1
+    assert 'Travertine Urn' in client.get('/assets/js/catalogue.js').text
 
 
 def test_site_and_admin_are_served_with_headers(client):

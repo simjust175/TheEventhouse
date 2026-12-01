@@ -2,12 +2,13 @@
 import sys, getpass
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from db import connect, hash_password
+from db import connect, hash_password, password_problem
 
 name=input('Existing username [owner]: ').strip() or 'owner'
 first=getpass.getpass('New password (at least 12 characters): ')
 confirm=getpass.getpass('Repeat new password: ')
-if len(first)<12 or first!=confirm:raise SystemExit('Password is too short or does not match.')
+if first!=confirm:raise SystemExit('The passwords do not match.')
+if password_problem(first):raise SystemExit(password_problem(first))
 salt,digest=hash_password(first)
 with connect() as c:
     row=c.execute('SELECT id FROM users WHERE username=?',(name,)).fetchone()
