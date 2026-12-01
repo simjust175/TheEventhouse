@@ -1,6 +1,6 @@
 # The Event House — design prototype
 
-Static front-end prototype for a Swiss luxury events studio (provisional brand). Homepage modelled on the layout hierarchy and motion principles of the Vineyard reference. Gallery and Collection pages follow the client-approved mockups in `references/`. It includes a working front-end enquiry basket (no payment, backend or data transmission).
+Static front-end prototype for a Swiss luxury events studio (provisional brand). Homepage modelled on the layout hierarchy and motion principles of the Vineyard reference. Gallery and Collection pages follow the client-approved mockups in `references/`. It includes an enquiry basket that is sent to the studio's own enquiry service in `server/` (no payment or checkout). Without that service, the form honestly reports that nothing was sent. See `docs/07_ACCEPTANCE_BUILD.md`.
 
 **Not for public deployment.** All pages carry `noindex`; photography is placeholder.
 
@@ -55,7 +55,7 @@ node tools/verify-forms.mjs --only=flow   # one suite: home | flow | tz | enquir
 python tools/bar_compare.py              # closed enquiry bar before / after → qa/forms/bar-before-after.jpg
 ```
 
-All QA scripts expect the preview server on port 4600 and Google Chrome at its default Windows path (override with `CHROME_PATH`).
+All QA scripts expect a server on port 4600 and Google Chrome at its default Windows path (override with `CHROME_PATH`). The enquiry checks in `interaction-test.mjs` and `verify-forms.mjs` submit real enquiries, so for those, run the backend on 4600 instead of the static preview: `cd server && python -m uvicorn app:app --port 4600`, with raised `TEH_INTAKE_LIMIT_*` values. The full browser acceptance run against the backend is `node tools/e2e-acceptance.mjs`. See `docs/07_ACCEPTANCE_BUILD.md` and `server/README.md`.
 
 ## Swapping the brand
 

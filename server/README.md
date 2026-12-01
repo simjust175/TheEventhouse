@@ -1,6 +1,10 @@
-# The Event House — Private Admin (independent build)
+# The Event House — enquiry service and private admin
 
-A separate, working admin application developed against the **approved refined dashboard mockup**. This does **not** alter or deploy over The Event House's existing public website.
+FastAPI + SQLite service that receives the website's enquiries, serves the static site from `../site`, and hosts the owner's private admin at `/admin/`. It was imported from the standalone admin prototype and extended for the client-acceptance release. See `../docs/07_ACCEPTANCE_BUILD.md` for the release overview, test results and launch gaps.
+
+- **Public enquiry intake:** `POST /api/public/enquiries` with a signed form token, idempotency key, origin check, rate limit and spam quarantine. Each enquiry gets a reference (`EH-YYMM-XXXXX`) and its basket is stored line by line.
+- **Catalogue publishing:** inventory items with website fields are published as numbered versions that the site loads from `/assets/js/catalogue.js`, with rollback.
+- **Enquiry → quote:** the enquiry drawer shows availability on the event date and drafts a quotation from the basket.
 
 ## What is functional
 
@@ -19,17 +23,17 @@ A separate, working admin application developed against the **approved refined d
 ## Local installation (Windows PowerShell)
 
 ```powershell
-cd the-event-house-admin
+cd server
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:TEH_ADMIN_PASSWORD = "CHOOSE_YOUR_OWN_UNIQUE_12_PLUS_CHARACTER_PASSWORD"
 $env:TEH_ADMIN_USERNAME = "owner"
 $env:TEH_SEED_DEMO = "1"
-python -m uvicorn server:app --host 127.0.0.1 --port 4870
+python -m uvicorn app:app --host 127.0.0.1 --port 4870
 ```
 
-Open **http://127.0.0.1:4870/** and sign in with `owner` and the password you chose.
+Open **http://127.0.0.1:4870/admin/** (the public site is at `/`) and sign in with `owner` and the password you chose.
 
 The interface loads open-license Cormorant Garamond and Jost via Google Fonts, falling back to locally available fonts. For a privacy-sensitive production deployment, review and self-host suitable licensed font assets.
 
@@ -45,7 +49,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 export TEH_ADMIN_PASSWORD='YOUR_OWN_LONG_UNIQUE_PASSWORD'
 export TEH_SEED_DEMO=1
-python -m uvicorn server:app --host 127.0.0.1 --port 4870
+python -m uvicorn app:app --host 127.0.0.1 --port 4870
 ```
 
 The database defaults to `data/admin.sqlite3`; uploads to `data/uploads`. Both are excluded from Git. Back these up before making changes to valuable client data.
@@ -54,27 +58,28 @@ The database defaults to `data/admin.sqlite3`; uploads to `data/uploads`. Both a
 
 ```bash
 pytest -q
-node --check static/assets/app.js
+node --check admin/assets/app.js
 ```
 
-Eight API/integrity tests cover login, CSRF, persistent CRUD, financial calculations, quote revision history, PDFs, stock overlap and reduction, media uploads, and gated public intake. See `docs/QA_RESULTS.md`.
+21 tests: the original eight (login, CSRF, CRUD, financial calculations, quote revisions, PDFs, stock overlap, media uploads) plus thirteen for public intake (persistence, validation, idempotency and concurrency, origin/CORS, quarantine, rate limit, intake switch), catalogue publishing and serving, quote from basket with availability, and the database migration. Browser acceptance: `node ../tools/e2e-acceptance.mjs` (see `../docs/07_ACCEPTANCE_BUILD.md`). All settings are listed in `.env.example`.
 
 ## Project structure
 
-- `server.py`: FastAPI API, authenticated operations, reporting, PDF generation
-- `db.py`: SQLite schema, password hashing, explicitly opt-in demo seed
-- `static/index.html`: login and admin shell
-- `static/assets/app.js`: fully interactive dashboard and screen modules
-- `static/assets/style.css`: visual design system, responsive layout
-- `static/assets/*.webp`: licensed/approved-screen-derived illustrative imagery
-- `tests/test_app.py`: acceptance/integrity tests
+- `app.py`: FastAPI app, security headers, authenticated admin API, reporting, PDF generation, serves `/admin/` and the site
+- `public.py`: public enquiry intake, live catalogue script, public media
+- `catalogue.py`: catalogue publishing/rollback, enquiry detail, triage and quote drafts
+- `common.py`: shared helpers, taxonomy (event types, services, categories), session/CSRF checks
+- `db.py`: SQLite schema and additive migrations, password hashing, explicitly opt-in demo seed
+- `seed/site-catalogue.json`: the website's built-in catalogue, for "Import site catalogue"
+- `admin/index.html`, `admin/assets/`: login and admin shell, screens, styles and illustrative imagery
+- `tests/`: API, security and integrity tests
 - `docs/`: visual QA screenshots, approved reference and integration/limitations documentation
 - `tools/reset_password.py`: owner password rotation
 
 ## Important integration boundaries
 
-**Not yet connected to the live public website.** The public site currently has a frontend-only enquiry form, and this new admin's content publication endpoint is separate. Those two systems must be integrated in a controlled release. The admin currently runs as a standalone Python service, **not** as a Cloudflare Worker; deploying it fully on Cloudflare requires a Worker/D1/R2 port. The existing Cloudflare Pages site is untouched.
+**Not deployed.** The website's enquiry form and catalogue are now connected to this service, but it runs only locally until hosting is approved. It is a standalone Python service, **not** a Cloudflare Worker; deploying it on Cloudflare would require a Worker/D1/R2 port. The existing Cloudflare Pages site is untouched. The "Website content" drafts are not yet wired into the site copy.
 
 There is **no real outgoing email service**, no payment processing, no user-management screen, and no production deployment. Sending a quotation through email is explicitly blocked, though PDF export and manual-sent tracking work. Hosted video URLs are stored as references, not streamed/processed by the server.
 
-Before real-client rollout: confirm business copy/logo/media licenses; set secure production domain/HTTPS, database backups, anti-spam/CAPTCHA, rate limits, admin access policy, terms/privacy; complete enquiry and publishing integrations and verify independent staging recovery. See `docs/INTEGRATION.md`.
+Before real-client rollout: confirm business copy/logo/media licenses; set secure production domain/HTTPS, database backups, anti-spam/CAPTCHA, rate limits, admin access policy, terms/privacy; verify staging recovery and backups. See `docs/INTEGRATION.md`.
