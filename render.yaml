@@ -1,0 +1,54 @@
+# Render Blueprint for The Event House: one web service that serves the public website, the enquiry API
+# and the owner admin from a single origin, with SQLite and uploads on a persistent disk.
+#
+# NOT APPLIED AUTOMATICALLY. Creating this Blueprint in the Render dashboard provisions a PAID instance
+# and disk (persistent disks are not available on Render's free tier). Owner approval is required first.
+# Full procedure, verification steps and backups: docs/09_DEPLOYMENT_RENDER.md
+services:
+  - type: web
+    name: event-house
+    runtime: python
+    plan: starter            # smallest paid plan; disks need a paid instance
+    region: frankfurt        # closest Render region to Switzerland
+    branch: main             # deploy only reviewed, merged code
+    autoDeploy: false        # deploys are triggered by hand after review
+    buildCommand: pip install --no-cache-dir -r server/requirements.txt
+    # One worker: SQLite, the in-process login throttle and the alert retry thread assume a single process.
+    # --proxy-headers makes the app see https behind Render's TLS proxy (cookies, links in alerts).
+    startCommand: cd server && exec uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /api/health
+    disk:
+      name: event-house-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: TEH_ENV                     # production gates: refuses to start without the disk or a secret
+        value: production
+      - key: TEH_DATABASE
+        value: /var/data/admin.sqlite3
+      - key: TEH_UPLOADS
+        value: /var/data/uploads
+      - key: TEH_SECRET_KEY
+        generateValue: true
+      - key: TEH_ADMIN_USERNAME
+        value: owner
+      - key: TEH_ADMIN_PASSWORD          # set in the dashboard; used only to create the first owner account
+        sync: false
+      - key: TEH_SEED_DEMO
+        value: "0"
+      - key: TEH_SECURE_COOKIES
+        value: "1"
+      - key: TEH_TRUST_PROXY             # verify on staging with /api/system/check (docs/09, step 6)
+        value: "1"
+      - key: TEH_PUBLIC_INTAKE           # stays closed until the owner approves going live
+        value: "0"
+      - key: TEH_PUBLIC_BASE_URL         # e.g. https://www.<domain>; used for the admin link in alerts
+        sync: false
+      - key: TEH_RESEND_API_KEY          # owner alerts; leave empty until the sending domain is verified
+        sync: false
+      - key: TEH_NOTIFY_TO
+        sync: false
+      - key: TEH_NOTIFY_FROM
+        sync: false

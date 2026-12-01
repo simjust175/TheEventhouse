@@ -55,7 +55,7 @@ node tools/verify-forms.mjs --only=flow   # one suite: home | flow | tz | enquir
 python tools/bar_compare.py              # closed enquiry bar before / after → qa/forms/bar-before-after.jpg
 ```
 
-All QA scripts expect a server on port 4600 and Google Chrome at its default Windows path (override with `CHROME_PATH`). The enquiry checks in `interaction-test.mjs` and `verify-forms.mjs` submit real enquiries, so for those, run the backend on 4600 instead of the static preview: `cd server && python -m uvicorn app:app --port 4600`, with raised `TEH_INTAKE_LIMIT_*` values. The full browser acceptance run against the backend is `node tools/e2e-acceptance.mjs`. See `docs/07_ACCEPTANCE_BUILD.md` and `server/README.md`.
+All QA scripts expect a server on port 4600 and Google Chrome at its default Windows path (override with `CHROME_PATH`). The enquiry checks in `interaction-test.mjs` and `verify-forms.mjs` submit real enquiries, so for those, run the backend on 4600 instead of the static preview: `cd server && python -m uvicorn app:app --port 4600` with `TEH_PUBLIC_INTAKE=1` (intake is closed by default) and raised `TEH_INTAKE_LIMIT_*` values. The full browser acceptance run against the backend is `node tools/e2e-acceptance.mjs`. See `docs/07_ACCEPTANCE_BUILD.md` and `server/README.md`.
 
 ## Swapping the brand
 
