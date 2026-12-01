@@ -1,13 +1,15 @@
 /* Provisional catalogue for the prototype.
    Names, descriptions and categories are PLACEHOLDERS for layout; the client's real inventory,
-   quantities and availability must replace them. No prices: items are requested by enquiry. */
+   quantities and availability must replace them. No prices: items are requested by enquiry.
+   When the backend serves the site and the owner has published a catalogue from the admin,
+   assets/js/catalogue.js (loaded next) replaces both lists with the published records. */
 window.TEH_CATEGORIES = [
   { id: 'decor', label: 'Décor' },
   { id: 'florals', label: 'Florals' },
   { id: 'tableware', label: 'Tableware' },
-  { id: 'candles', label: 'Candles' },
+  { id: 'candles', label: 'Candles & lighting' },
   { id: 'rentals', label: 'Rentals' },
-  { id: 'paper', label: 'Paper goods' }
+  { id: 'paper', label: 'Personalised items' }
 ];
 
 window.TEH_PRODUCTS = [
@@ -68,7 +70,9 @@ window.TEH_PRODUCTS = [
 ];
 
 window.TEH_IMG = function (key, size) {
-  return key ? 'assets/img/' + key + (size === 'sm' ? '-sm' : '') + '.webp' : null;
+  if (!key) return null;
+  // built-in photos are keys under assets/img/; published uploads are absolute paths such as /media/<id>
+  return (key.charAt(0) === '/' ? key : 'assets/img/' + key) + (size === 'sm' ? '-sm' : '') + '.webp';
 };
 window.TEH_FIND = function (id) {
   return window.TEH_PRODUCTS.find(function (p) { return p.id === id; });

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Enquiry · The Event House</title>
-  <meta name="description" content="Provisional prototype: review your enquiry basket and tell us about your event.">
+  <meta name="description" content="Tell us about your event and the pieces you have in mind. The studio replies personally with availability and a tailored proposal.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/css/main.css">
@@ -109,7 +109,8 @@
       </aside>
 
       <div data-enq-form-wrap>
-        <form class="form" novalidate data-enq-form>
+        <noscript><p class="form__alert">Please enable JavaScript to send your enquiry online.</p></noscript>
+        <form class="form" method="post" novalidate data-enq-form>
           <fieldset>
             <legend>Your event</legend>
             <div class="field">
@@ -118,6 +119,22 @@
                 <option value="wedding">Wedding</option>
                 <option value="private">Private celebration</option>
                 <option value="corporate">Corporate or gala</option>
+                <option value="other">Something else</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-occasion">Specific occasion <span class="muted">(optional)</span></label>
+              <select id="f-occasion" name="occasion" data-pick>
+                <option value="">Not specified</option>
+                <option value="wedding">Wedding</option>
+                <option value="engagement">Engagement or proposal</option>
+                <option value="birthday">Birthday</option>
+                <option value="anniversary">Anniversary</option>
+                <option value="dinner">Private dinner</option>
+                <option value="baby-shower">Baby shower</option>
+                <option value="mitzvah">Bar or Bat Mitzvah</option>
+                <option value="corporate">Corporate gathering</option>
+                <option value="gala">Gala</option>
                 <option value="other">Something else</option>
               </select>
             </div>
@@ -141,16 +158,17 @@
             <div class="field field--full">
               <span class="label" id="svc-label">Services of interest</span>
               <div class="checks" role="group" aria-labelledby="svc-label">
-                <label class="check"><input type="checkbox" name="service" value="design"><span>Event design</span></label>
+                <label class="check"><input type="checkbox" name="service" value="planning"><span>Planning &amp; coordination</span></label>
+                <label class="check"><input type="checkbox" name="service" value="design"><span>Event design &amp; styling</span></label>
                 <label class="check"><input type="checkbox" name="service" value="styling"><span>Styling &amp; décor</span></label>
+                <label class="check"><input type="checkbox" name="service" value="rentals"><span>Décor &amp; furniture rentals</span></label>
                 <label class="check"><input type="checkbox" name="service" value="florals"><span>Florals</span></label>
-                <label class="check"><input type="checkbox" name="service" value="rentals"><span>Rentals</span></label>
-                <label class="check"><input type="checkbox" name="service" value="planning"><span>Event planning</span></label>
-                <label class="check"><input type="checkbox" name="service" value="balloons"><span>Balloon arrangements</span></label>
+                <label class="check"><input type="checkbox" name="service" value="balloons"><span>Balloons</span></label>
                 <label class="check"><input type="checkbox" name="service" value="lighting-sound"><span>Lighting &amp; sound</span></label>
                 <label class="check"><input type="checkbox" name="service" value="personalised"><span>Personalised items</span></label>
-                <label class="check"><input type="checkbox" name="service" value="tableware"><span>Premium disposable tableware</span></label>
+                <label class="check"><input type="checkbox" name="service" value="tableware"><span>Table settings &amp; premium tableware</span></label>
               </div>
+              <p class="field__hint">Choose everything you would like help with: one enquiry covers it all.</p>
             </div>
           </fieldset>
           <fieldset>
@@ -167,7 +185,8 @@
             </div>
             <div class="field">
               <label for="f-phone">Telephone</label>
-              <input id="f-phone" name="phone" type="tel" autocomplete="tel">
+              <input id="f-phone" name="phone" type="tel" autocomplete="tel" aria-describedby="e-phone">
+              <span class="field__error" id="e-phone" aria-live="polite"></span>
             </div>
             <div class="field">
               <label for="f-lang">Preferred language</label>
@@ -175,13 +194,18 @@
             </div>
             <div class="field field--full">
               <label for="f-msg">Your vision</label>
-              <textarea id="f-msg" name="message" placeholder="Colours, mood, venue details, anything that inspires you."></textarea>
+              <textarea id="f-msg" name="message" maxlength="3000" placeholder="Colours, mood, venue details, anything that inspires you."></textarea>
+            </div>
+            <div class="hp" aria-hidden="true">
+              <label for="f-website">Leave this field empty</label>
+              <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
             </div>
           </fieldset>
-          <label class="consent"><input type="checkbox" name="consent" required aria-describedby="e-consent"> <span>I agree that The Event House may use these details to reply to my enquiry. <span class="tbc">Privacy wording to confirm</span><br><span class="field__error" id="e-consent" aria-live="polite"></span></span></label>
+          <label class="consent"><input type="checkbox" name="consent" required aria-describedby="e-consent"> <span>I agree that The Event House may store and use these details to reply to my enquiry and prepare a proposal. They are not shared with third parties or used for marketing. <span class="tbc">Privacy wording to confirm</span><br><span class="field__error" id="e-consent" aria-live="polite"></span></span></label>
+          <div class="form__alert" role="alert" data-enq-alert hidden></div>
           <div class="form__submit">
-            <button class="btn btn--primary" type="submit">Send enquiry</button>
-            <p class="note">Prototype: no data leaves your browser. In production this form would be delivered to the studio’s inbox or CRM.</p>
+            <button class="btn btn--primary" type="submit" data-enq-submit>Send enquiry</button>
+            <p class="note">Nothing is purchased or paid online. You will receive a reference once the studio has received your enquiry.</p>
           </div>
         </form>
       </div>
@@ -225,8 +249,10 @@
 <script src="assets/vendor/SplitText.min.js"></script>
 <script src="assets/vendor/lenis.min.js"></script>
 <script src="assets/js/products.js"></script>
+<script src="assets/js/catalogue.js"></script>
 <script src="assets/js/core.js"></script>
 
+<script src="assets/js/config/api.js"></script>
 <script src="assets/js/picker.js"></script>
 <script src="assets/js/enquiry.js"></script>
 </body>
