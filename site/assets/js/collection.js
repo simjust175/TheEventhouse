@@ -32,6 +32,9 @@
       '<button class="link-arrow" type="button" data-add="' + p.id + '">Add to enquiry ' + arrow + '</button></article>';
   }).join('');
   var cards = $$('.ccard', grid);
+  // the "placeholders" notice belongs to the built-in preview listings only, never to a published catalogue
+  var previewNote = $('[data-preview-note]');
+  if (previewNote && window.TEH_CATALOGUE_VERSION) previewNote.hidden = true;
   // editorial "Add to enquiry" links name specific pieces: hide any the live catalogue no longer offers
   $$('[data-add]').forEach(function (b) { if (!b.closest('[data-qv-dialog]') && b.getAttribute('data-add') && !TEH_FIND(b.getAttribute('data-add'))) b.hidden = true; });
 
