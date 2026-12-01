@@ -1,13 +1,13 @@
 {
   "base": "http://127.0.0.1:4870/",
-  "run": "2026-11-30T23:37:11.944Z",
-  "passed": 60,
-  "total": 60,
+  "run": "2026-12-01T14:21:53.448Z",
+  "passed": 71,
+  "total": 71,
   "results": [
     {
       "name": "owner API login",
       "ok": true,
-      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"wijEifqvXOFRkbVEtjf9RjKPeNeFM5mrb_WTywR75Vw\"}"
+      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"Ekglj9kLn0IA0Jfg8kC_Es9y1R9cBGZQF86fWVITbiA\"}"
     },
     {
       "name": "desktop: two pieces from different categories in basket",
@@ -42,7 +42,7 @@
     {
       "name": "desktop: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-RDB93"
+      "detail": "EH-2612-5PHUJ"
     },
     {
       "name": "desktop: basket cleared only after success",
@@ -67,12 +67,12 @@
     {
       "name": "desktop: exactly one enquiry stored",
       "ok": true,
-      "detail": "[\"EH-2612-RDB93\"]"
+      "detail": "[\"EH-2612-5PHUJ\"]"
     },
     {
       "name": "desktop: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"availability\":null,\"shortfall\":false},{\"id\":2,\"e"
+      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"availability\":null,\"shortfall"
     },
     {
       "name": "desktop: stored event details",
@@ -82,7 +82,7 @@
     {
       "name": "desktop: stored services",
       "ok": true,
-      "detail": "[\"Planning & coordination\",\"Décor & furniture rentals\",\"Florals\",\"Lighting & sound\"]"
+      "detail": "[\"Event planning\",\"Rentals\",\"Florals\",\"Lighting & sound\"]"
     },
     {
       "name": "mobile: two pieces from different categories in basket",
@@ -117,7 +117,7 @@
     {
       "name": "mobile: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-TZPGE"
+      "detail": "EH-2612-LS3RC"
     },
     {
       "name": "mobile: basket cleared only after success",
@@ -142,12 +142,12 @@
     {
       "name": "mobile: exactly one enquiry stored",
       "ok": true,
-      "detail": "[\"EH-2612-TZPGE\"]"
+      "detail": "[\"EH-2612-LS3RC\"]"
     },
     {
       "name": "mobile: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"availability\":null,\"shortfall\":false},{\"id\":4,\"e"
+      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"availability\":null,\"shortfall"
     },
     {
       "name": "mobile: stored event details",
@@ -157,7 +157,7 @@
     {
       "name": "mobile: stored services",
       "ok": true,
-      "detail": "[\"Planning & coordination\",\"Décor & furniture rentals\",\"Florals\",\"Lighting & sound\"]"
+      "detail": "[\"Event planning\",\"Rentals\",\"Florals\",\"Lighting & sound\"]"
     },
     {
       "name": "failure: network error shows an error, not success",
@@ -197,7 +197,7 @@
     {
       "name": "failure: retry confirms the same single enquiry",
       "ok": true,
-      "detail": "[\"EH-2612-AWFUM\"]"
+      "detail": "[\"EH-2612-4JQAG\"]"
     },
     {
       "name": "admin: owner signs in",
@@ -212,7 +212,7 @@
     {
       "name": "admin: list shows piece count",
       "ok": true,
-      "detail": "EH-2612-RDB93Ada desktop mx3wpsr1Private celebrationBirthday15 Jun 20276 (2 items)Newjust now"
+      "detail": "EH-2612-5PHUJAda desktop mx4sbarjPrivate celebrationBirthday15 Jun 20276 (2 items)Newjust now"
     },
     {
       "name": "admin: detail shows requested pieces and quantities",
@@ -237,7 +237,7 @@
     {
       "name": "admin: quote saved, linked, enquiry marked quoted",
       "ok": true,
-      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-0BF801\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-11-30T23:36:47+00:00\"}]"
+      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-762872\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-12-01T14:21:18+00:00\"}]"
     },
     {
       "name": "admin: private notes saved",
@@ -250,22 +250,77 @@
       "detail": ""
     },
     {
-      "name": "catalogue: status bar shows built-in listings and placeholders",
+      "name": "alerts: without credentials the owner alert is shown as not sent (never faked)",
       "ok": true,
-      "detail": "WEBSITE CATALOGUEThe website shows its built-in listings18 items marked “Show on website” · changes not yet published · 18 placeholder listings to replace with client-approved records · 2 without a photo Publish to website"
+      "detail": "Owner alertNot sent: email alerts are not set up RetryQuotesTEH-2026-762872 · Dr"
     },
     {
-      "name": "catalogue: publish creates a live version",
+      "name": "alerts: retry without credentials still reports not sent",
       "ok": true,
-      "detail": "WEBSITE CATALOGUELive on the website: version 1, 18 items18 items marked “Show on website” · 17 placeholder listings to replace with client-approved records · 2 without a photoLive version Built-in website listingsv1 · 18 items · 01 Dec 2026 Publish to website"
+      "detail": ""
     },
     {
-      "name": "catalogue: public Collection page shows the published name",
+      "name": "backup: owner can download a backup archive from Settings",
       "ok": true,
-      "detail": "Limestone Urn Vase | Amber Hurricane Candle mx3wpsr1 | Crystal Stemware | Speckled Ceramic Vessels"
+      "detail": "event-house-backup-20261201-142126.tar.gz"
+    },
+    {
+      "name": "catalogue: status bar shows the preview listings and their placeholders",
+      "ok": true,
+      "detail": "WEBSITE CATALOGUEThe website shows its built-in preview listings (placeholders)0 pieces ready to publish · 18 placeholders (never published) Publish to website"
+    },
+    {
+      "name": "catalogue: imported pieces are marked Placeholder",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: nothing publishable while only placeholders exist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: a piece without a price is Incomplete and says what is missing",
+      "ok": true,
+      "detail": "Amber Hurricane Candle mx4sbarjamber-candleCandles & lighting24CHF 0.00IncompleteNeeds priceActive"
+    },
+    {
+      "name": "catalogue: incomplete pieces cannot be published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: complete real stock is Ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: publish creates a live version with only the real piece",
+      "ok": true,
+      "detail": "WEBSITE CATALOGUELive on the website: version 1, 1 piece in stock1 piece ready to publish · 17 placeholders (never published)Live version Built-in preview listingsv1 · 1 items · 01 Dec 2026 Publish to website"
+    },
+    {
+      "name": "catalogue: public Collection shows only the published real piece",
+      "ok": true,
+      "detail": "Amber Hurricane Candle mx4sbarj"
+    },
+    {
+      "name": "catalogue: \"placeholders\" notice hidden for a real catalogue",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "catalogue: basket cannot exceed owned stock (24)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: zero-stock piece is not offered on the website",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "catalogue: rollback restores the preview listings with their notice",
       "ok": true,
       "detail": ""
     },
@@ -287,7 +342,7 @@
     {
       "name": "home: grouped service taxonomy shown",
       "ok": true,
-      "detail": "[\"Planning & design\",\"Florals & balloons\",\"Décor & rentals\",\"Lighting & sound\",\"Table settings\",\"Personalised details\"]"
+      "detail": "[\"Planning & design\",\"Florals & balloons\",\"Décor & rentals\",\"Lighting & sound\",\"Premium tableware\",\"Personalised items\"]"
     },
     {
       "name": "mobile: homepage has no horizontal overflow",

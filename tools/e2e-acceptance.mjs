@@ -69,6 +69,7 @@ async function siteJourney(mobile) {
   await p.screenshot({ path: `${OUT}/${tag}-1-basket.png` });
   await Promise.all([p.waitForURL(/enquiry\.html/), p.locator('[data-drawer-cta]').click()]);
   await p.waitForTimeout(1200);
+  const formOpened = Date.now();
   const lines = await p.locator('[data-sel-list] .line-item').count();
   check(`${tag}: enquiry page lists both pieces`, lines === 2, lines);
 
@@ -90,6 +91,8 @@ async function siteJourney(mobile) {
   check(`${tag}: consent is required`, posted === 0 && /confirm/i.test(await p.locator('#e-consent').textContent()));
   await p.locator('[name=consent]').check();
   check(`${tag}: consent error clears once ticked`, (await p.locator('#e-consent').textContent()) === '');
+  // a person needs more than TEH_MIN_FILL_SECONDS (3 s) to fill the form; faster submissions are held as spam
+  await p.waitForTimeout(Math.max(0, 3600 - (Date.now() - formOpened)));
   await p.screenshot({ path: `${OUT}/${tag}-2-form.png`, fullPage: false });
   await p.locator('[data-enq-submit]').click();
   const refEl = p.locator('[data-enq-reference]');
@@ -109,7 +112,7 @@ async function siteJourney(mobile) {
     check(`${tag}: stored event details`, d.event_date === '2027-06-15' && d.guest_range === '30 to 80' && d.occasion === 'Birthday' && d.event_type === 'Private celebration' && d.location === 'Lucerne' && d.consent_at,
       JSON.stringify({ date: d.event_date, g: d.guest_range, o: d.occasion, t: d.event_type }));
     // 'rentals' is ticked automatically because the basket holds a rental piece
-    check(`${tag}: stored services`, JSON.stringify(d.services) === JSON.stringify(['Planning & coordination', 'Décor & furniture rentals', 'Florals', 'Lighting & sound']), JSON.stringify(d.services));
+    check(`${tag}: stored services`, JSON.stringify(d.services) === JSON.stringify(['Event planning', 'Rentals', 'Florals', 'Lighting & sound']), JSON.stringify(d.services));
   }
   await ctx.close();
   return { ref, email: who.email };
@@ -217,28 +220,82 @@ async function catalogueJourney() {
     await p.locator('[data-action=importSite]').click(); await p.locator('#confirmYes').click(); await p.waitForTimeout(1200);
   }
   const bar = await p.locator('.catalogue-bar').textContent();
-  check('catalogue: status bar shows built-in listings and placeholders', /placeholder/.test(bar), bar);
-  await p.locator('tr', { hasText: 'Amber Glass Candle' }).first().click(); await p.waitForTimeout(600);
-  await p.locator('#drawerBody [data-action=edit]').click(); await p.waitForTimeout(800);
+  check('catalogue: status bar shows the preview listings and their placeholders', /preview listings/.test(bar) && /placeholder/.test(bar), bar);
+  const rowFor = (name) => p.locator('tr', { hasText: name }).first();
+  check('catalogue: imported pieces are marked Placeholder', /Placeholder/.test(await rowFor('Amber Glass Candle').textContent()));
+  check('catalogue: nothing publishable while only placeholders exist', await p.locator('[data-action=publishCatalogue]').isDisabled());
+  const editItem = async (name, fill) => {
+    await rowFor(name).click(); await p.waitForTimeout(600);
+    await p.locator('#drawerBody [data-action=edit]').click(); await p.waitForTimeout(800);
+    await fill(); await p.locator('#entityForm button[type=submit]').click(); await p.waitForTimeout(1200);
+  };
+  // step 1: real name and stock, ticked for the website, but no price yet -> Incomplete, still not publishable
   const newName = 'Amber Hurricane Candle ' + stamp;
-  await p.fill('#f-name', newName);
-  await p.fill('#f-quantity_owned', '24');
-  await p.locator('#entityForm [name=placeholder]').uncheck();
-  await p.screenshot({ path: `${OUT}/catalogue-1-edit.png` });
-  await p.locator('#entityForm button[type=submit]').click(); await p.waitForTimeout(1000);
+  await editItem('Amber Glass Candle', async () => {
+    await p.fill('#f-name', newName);
+    await p.fill('#f-quantity_owned', '24');
+    await p.locator('#entityForm [name=placeholder]').uncheck();
+    await p.locator('#entityForm [name=published]').check();
+    await p.screenshot({ path: `${OUT}/catalogue-1-edit.png` });
+  });
+  const incomplete = await rowFor(newName).textContent();
+  check('catalogue: a piece without a price is Incomplete and says what is missing', /Incomplete/.test(incomplete) && /price/.test(incomplete), incomplete);
+  check('catalogue: incomplete pieces cannot be published', await p.locator('[data-action=publishCatalogue]').isDisabled());
+  // step 2: add the price -> Ready, publish
+  await editItem(newName, async () => { await p.fill('[name=price_chf]', '12.50'); });
+  check('catalogue: complete real stock is Ready', /Ready · on website/.test(await rowFor(newName).textContent()));
+  await p.screenshot({ path: `${OUT}/catalogue-1b-readiness.png` });
   await p.locator('[data-action=publishCatalogue]').click(); await p.waitForTimeout(500);
   await p.locator('#confirmYes').click(); await p.waitForTimeout(1200);
   const after = await p.locator('.catalogue-bar').textContent();
-  check('catalogue: publish creates a live version', /Live on the website: version \d+/.test(after), after);
+  check('catalogue: publish creates a live version with only the real piece', /Live on the website: version \d+, 1 piece in stock/.test(after), after);
   await p.screenshot({ path: `${OUT}/catalogue-2-published.png` });
-  const site = await open(ctx, 'collection.html', 'catalogue');
-  const names = await site.$$eval('.ccard__name', (els) => els.map((e) => e.textContent));
-  check('catalogue: public Collection page shows the published name', names.includes(newName), names.slice(0, 4).join(' | '));
+  let site = await open(ctx, 'collection.html', 'catalogue');
+  let names = await site.$$eval('.ccard__name', (els) => els.map((e) => e.textContent));
+  check('catalogue: public Collection shows only the published real piece', names.length === 1 && names[0] === newName, names.join(' | '));
+  check('catalogue: "placeholders" notice hidden for a real catalogue', await site.locator('[data-preview-note]').isHidden());
   await site.evaluate(() => TEH.basket.clear());
   await site.locator('[data-cgrid] [data-add="amber-candle"]').click();
   await site.evaluate(() => TEH.basket.set('amber-candle', 500));
   check('catalogue: basket cannot exceed owned stock (24)', (await site.evaluate(() => TEH.basket.items()[0].qty)) === 24);
   await site.evaluate(() => TEH.basket.clear());
+  await site.screenshot({ path: `${OUT}/catalogue-3-site.png` });
+  // zero stock leaves the website at once; restocking brings it back without republishing
+  const inv = (await adminGet('records/inventory?limit=250')).items.find((x) => x.public_id === 'amber-candle');
+  await adminSend('PATCH', `records/inventory/${inv.id}`, { quantity_owned: 0 });
+  await site.reload(); await site.waitForTimeout(900);
+  check('catalogue: zero-stock piece is not offered on the website', (await site.locator('.ccard').count()) === 0);
+  await adminSend('PATCH', `records/inventory/${inv.id}`, { quantity_owned: 24 });
+  // rollback to the built-in preview listings
+  await p.reload(); await p.waitForTimeout(1200);
+  await p.locator('[data-action-change=catalogueLive]').selectOption('0'); await p.waitForTimeout(400);
+  if (await p.locator('#confirmYes').count()) { await p.locator('#confirmYes').click(); }
+  await p.waitForTimeout(1200);
+  await site.reload(); await site.waitForTimeout(900);
+  check('catalogue: rollback restores the preview listings with their notice', (await site.locator('.ccard').count()) === 18 && await site.locator('[data-preview-note]').isVisible());
+  await ctx.close();
+}
+
+/* Owner alert status and backup download (no email credentials on the test server) */
+async function opsChecks(sub) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const p = await open(ctx, 'admin/', 'ops');
+  await p.fill('#loginForm [name=password]', PASSWORD);
+  await p.locator('#loginForm button[type=submit]').click();
+  await p.locator('#shell:not([hidden])').waitFor();
+  await p.goto(BASE + 'admin/#/enquiries'); await p.waitForTimeout(1000);
+  await p.locator('tr', { hasText: sub.ref }).click(); await p.waitForTimeout(800);
+  const text = await p.locator('#drawerBody').textContent();
+  check('alerts: without credentials the owner alert is shown as not sent (never faked)', /Owner alert/.test(text) && /Not sent: email alerts are not set up/.test(text), text.slice(text.indexOf('Owner alert'), text.indexOf('Owner alert') + 80));
+  await p.locator('[data-action=retryAlert]').click(); await p.waitForTimeout(800);
+  check('alerts: retry without credentials still reports not sent', /not set up/.test(await p.locator('#drawerBody').textContent()));
+  await p.goto(BASE + 'admin/#/settings'); await p.reload(); await p.waitForTimeout(1200); // closes the enquiry drawer
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('a[href="/api/system/backup"]').click()]);
+  const path = `${OUT}/../acceptance-backup.tar.gz`; await dl.saveAs(path);
+  const { readFileSync, unlinkSync } = await import('node:fs');
+  const head = readFileSync(path).subarray(0, 2);
+  check('backup: owner can download a backup archive from Settings', head[0] === 0x1f && head[1] === 0x8b && /event-house-backup-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  unlinkSync(path); // contains test data only, but never keep backups in the repository
   await ctx.close();
 }
 
@@ -261,7 +318,7 @@ async function mobileChecks() {
   await home.waitForTimeout(1500);
   await home.locator('.features').screenshot({ path: `${OUT}/mobile-home-features.png` });
   const labels = await home.$$eval('.features li span', (els) => els.map((e) => e.innerHTML.replace(/<br\s*\/?>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()));
-  check('home: grouped service taxonomy shown', JSON.stringify(labels) === JSON.stringify(['Planning & design', 'Florals & balloons', 'Décor & rentals', 'Lighting & sound', 'Table settings', 'Personalised details']), JSON.stringify(labels));
+  check('home: grouped service taxonomy shown', JSON.stringify(labels) === JSON.stringify(['Planning & design', 'Florals & balloons', 'Décor & rentals', 'Lighting & sound', 'Premium tableware', 'Personalised items']), JSON.stringify(labels));
   check('mobile: homepage has no horizontal overflow', (await overflow(home)) <= 0);
   const admin = await open(ctx, 'admin/', 'mobile');
   await admin.fill('#loginForm [name=password]', PASSWORD);
@@ -279,7 +336,7 @@ let desktopSub = null;
 try {
   if (ONLY.includes('site')) { desktopSub = await siteJourney(false); await siteJourney(true); }
   if (ONLY.includes('failures')) await failureJourney();
-  if (ONLY.includes('admin') && desktopSub) await adminJourney(desktopSub);
+  if (ONLY.includes('admin') && desktopSub) { await adminJourney(desktopSub); await opsChecks(desktopSub); }
   if (ONLY.includes('catalogue')) await catalogueJourney();
   if (ONLY.includes('mobile')) await mobileChecks();
 } catch (e) {
