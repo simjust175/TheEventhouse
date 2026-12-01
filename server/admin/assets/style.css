@@ -33,9 +33,12 @@ svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .catalogue-bar select{border:1px solid var(--line);border-radius:999px;padding:9px 14px;background:var(--panel);color:var(--text)}
 .tag{display:inline-block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;border:1px dashed #b99c82;color:#8a6a4f;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:2px;font-weight:600}
 .tag.ok{border-style:solid;border-color:#b9cfa8;color:var(--green);background:var(--green-bg)}
+.tag.warn{border-style:solid;border-color:#e2c08f;color:#8a5a1c;background:#fbf1e2}
 .detail-sub{font:600 18px var(--serif);color:var(--ink);margin:22px 0 10px}
 .detail-items{width:100%;border-collapse:collapse;font-size:12.5px}.detail-items th{text-align:left;color:#968275;font-weight:500;padding:6px 6px;border-bottom:1px solid var(--line)}
 .detail-items td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}.detail-items td.num{text-align:right;white-space:nowrap}
 .detail-items .short{color:var(--red);font-weight:600}.detail-items small{display:block;color:#a09084}
 .pre{white-space:pre-wrap}.detail-notes textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel);resize:vertical}
 .check-row{display:flex;gap:18px;flex-wrap:wrap}.check-row label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}
+.inline-retry{all:unset;cursor:pointer;color:var(--bronze);font-size:12px;font-weight:600;text-decoration:underline;margin-left:6px}
+.inline-retry:focus-visible{outline:2px solid var(--bronze);outline-offset:2px;border-radius:3px}
