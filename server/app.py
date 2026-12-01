@@ -231,7 +231,8 @@ ENTITIES = {
     'events': {'fields': ['title', 'category', 'city', 'event_date', 'start_time', 'status', 'contact_id', 'quote_id', 'image', 'notes'],
                'required': ['title', 'event_date'], 'search': ['title', 'category', 'city']},
     'inventory': {'fields': ['name', 'sku', 'category', 'description', 'quantity_owned', 'price_cents', 'status', 'image',
-                             'public_id', 'web_category', 'blurb', 'details_json', 'published', 'featured', 'display_order', 'placeholder'],
+                             'public_id', 'web_category', 'blurb', 'details_json', 'published', 'featured', 'display_order', 'placeholder',
+                             'made_to_order'],
                   'required': ['name'], 'search': ['name', 'sku', 'category', 'public_id']},
     'collections': {'fields': ['title', 'slug', 'description', 'cover', 'status', 'display_order'], 'required': ['title'], 'search': ['title', 'description']}
 }
@@ -263,7 +264,7 @@ def checked_entity(entity, data, partial=False):
             valid[k] = int_in(v, 1) if v not in ('', None) else None
         elif k in ('quantity_owned', 'price_cents', 'display_order'):
             valid[k] = int_in(v)
-        elif k in ('published', 'featured', 'placeholder'):
+        elif k in ('published', 'featured', 'placeholder', 'made_to_order'):
             valid[k] = 1 if v in (True, 1, '1', 'true', 'on') else 0
         elif k == 'event_date':
             valid[k] = valid_date(v, required=(entity == 'events'))

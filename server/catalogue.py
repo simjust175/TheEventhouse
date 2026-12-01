@@ -41,9 +41,16 @@ def details_list(value):
         return []
 
 
+def stock_tracked(it) -> bool:
+    """Rental stock is counted; made-to-order and partner-supplied pieces are requested for a quote instead, so the
+    studio's stock count never hides or caps them."""
+    return not it['made_to_order'] and it['fulfilment_type'] != 'partner'
+
+
 def readiness(it: dict) -> dict:
     """{'state': 'placeholder'|'incomplete'|'ready', 'missing': [...]} for one inventory row."""
     missing = []
+    tracked = stock_tracked({'made_to_order': it.get('made_to_order'), 'fulfilment_type': it.get('fulfilment_type')})
     if not SLUG_RE.fullmatch(it.get('public_id') or ''):
         missing.append('website ID')
     if it.get('web_category') not in WEB_CATEGORY_IDS:
@@ -52,10 +59,10 @@ def readiness(it: dict) -> dict:
         missing.append('photo')
     if not (it.get('blurb') or it.get('description') or '').strip():
         missing.append('description')
-    if (it.get('quantity_owned') or 0) < 1:
+    if tracked and (it.get('quantity_owned') or 0) < 1:
         missing.append('quantity owned')
-    if (it.get('price_cents') or 0) < 1:
-        missing.append('price')
+    if tracked and (it.get('price_cents') or 0) < 1:
+        missing.append('price')  # made-to-order pieces are priced per quotation
     if it.get('status') != 'active':
         missing.append('active status')
     state = 'placeholder' if it.get('placeholder') else ('incomplete' if missing else 'ready')
@@ -78,7 +85,8 @@ def build_snapshot(c):
              'img': it['image'] or None, 'blurb': it['blurb'] or it['description'][:400], 'details': details_list(it['details_json'])}
         if it['featured']:
             p['featured'] = True
-        p['max'] = it['quantity_owned']  # an enquiry can never request more pieces than the studio owns
+        if stock_tracked(it):
+            p['max'] = it['quantity_owned']  # an enquiry can never request more pieces than the studio owns
         products.append(p)
     return {'categories': _categories(products), 'products': products}, items, excluded
 
@@ -89,16 +97,23 @@ def _categories(products):
 
 
 def live_products(c, snap: dict) -> dict:
-    """A published snapshot filtered by today's stock: archived, zero-stock or placeholder pieces are withheld and
-    quantity caps follow the current quantity owned. Rollbacks to older versions go through the same filter."""
+    """A published snapshot filtered by today's stock: archived, placeholder or out-of-stock rental pieces are
+    withheld and quantity caps follow the current quantity owned. Made-to-order and partner pieces stay requestable
+    without a cap. Rollbacks to older versions go through the same filter."""
     current = {r['public_id']: r for r in c.execute(
-        "SELECT public_id,status,placeholder,quantity_owned FROM inventory WHERE public_id IS NOT NULL AND public_id!=''")}
+        "SELECT public_id,status,placeholder,quantity_owned,made_to_order,fulfilment_type FROM inventory "
+        "WHERE public_id IS NOT NULL AND public_id!=''")}
     products = []
     for p in snap.get('products', []):
         r = current.get(p.get('id'))
-        if not r or r['status'] != 'active' or r['placeholder'] or r['quantity_owned'] < 1:
+        if not r or r['status'] != 'active' or r['placeholder']:
             continue
-        products.append({**p, 'max': r['quantity_owned']})
+        p = {k: v for k, v in p.items() if k != 'max'}
+        if stock_tracked(r):
+            if r['quantity_owned'] < 1:
+                continue  # out of stock: leaves the website until restocked
+            p['max'] = r['quantity_owned']
+        products.append(p)
     return {'categories': _categories(products), 'products': products}
 
 
@@ -230,11 +245,13 @@ def enquiry_detail(id: int, user=Depends(current_user)):
             e['services'] = json.loads(e.get('services_json') or '[]')
         except ValueError:
             e['services'] = []
-        items = rows(c.execute('''SELECT ei.*, i.price_cents, i.quantity_owned, i.status AS inventory_status, i.placeholder
+        items = rows(c.execute('''SELECT ei.*, i.price_cents, i.quantity_owned, i.status AS inventory_status, i.placeholder,
+                                  i.made_to_order
                                   FROM enquiry_items ei LEFT JOIN inventory i ON i.id=ei.inventory_id
                                   WHERE ei.enquiry_id=? ORDER BY ei.position, ei.id''', (id,)))
         for it in items:
-            av = availability(c, it['inventory_id'], e['event_date']) if it['inventory_id'] else None
+            tracked = it['inventory_id'] and not it['made_to_order'] and it['fulfilment_type'] != 'partner'
+            av = availability(c, it['inventory_id'], e['event_date']) if tracked else None
             it['availability'] = av
             it['shortfall'] = bool(av and av['owned'] and it['quantity'] > av['available'])
         e['items'] = items

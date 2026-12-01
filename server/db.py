@@ -7,7 +7,7 @@ from datetime import datetime, timezone, timedelta
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 DB_PATH = Path(os.environ.get('TEH_DATABASE', str(ROOT / 'data' / 'admin.sqlite3')))
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def utcnow():
@@ -157,6 +157,8 @@ V2_COLUMNS = {
         # Partner-referral boundary (Phase 1B, not active): always 'in_house' today; 'partner' is reserved.
         ('fulfilment_type', "TEXT NOT NULL DEFAULT 'in_house'"),
         ('placeholder', "INTEGER NOT NULL DEFAULT 0"),
+        # v4: made to order / on request (florals, balloon pieces, personalised items): no stock count, never capped
+        ('made_to_order', "INTEGER NOT NULL DEFAULT 0"),
     ],
 }
 V2_SQL = '''

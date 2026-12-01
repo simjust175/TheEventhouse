@@ -266,6 +266,21 @@ async function catalogueJourney() {
   await site.reload(); await site.waitForTimeout(900);
   check('catalogue: zero-stock piece is not offered on the website', (await site.locator('.ccard').count()) === 0);
   await adminSend('PATCH', `records/inventory/${inv.id}`, { quantity_owned: 24 });
+  // made to order (no stock count): ticked in the admin form, it stays Ready at zero stock and is never capped
+  await editItem(newName, async () => {
+    await p.fill('#f-quantity_owned', '0');
+    await p.locator('#entityForm [name=made_to_order]').check();
+  });
+  const mto = await rowFor(newName).textContent();
+  check('catalogue: a made-to-order piece needs no stock count and stays Ready', /Made to order/.test(mto) && /Ready · on website/.test(mto), mto);
+  await site.reload(); await site.waitForTimeout(900);
+  await site.locator('[data-cgrid] [data-add="amber-candle"]').click();
+  await site.evaluate(() => TEH.basket.set('amber-candle', 120));
+  check('catalogue: a made-to-order piece stays on the website and is not capped by stock',
+    (await site.locator('.ccard').count()) === 1 && (await site.evaluate(() => TEH.basket.items()[0].qty)) === 120);
+  await site.evaluate(() => TEH.basket.clear());
+  await p.screenshot({ path: `${OUT}/catalogue-4-made-to-order.png` });
+  await adminSend('PATCH', `records/inventory/${inv.id}`, { quantity_owned: 24, made_to_order: 0 });
   // rollback to the built-in preview listings
   await p.reload(); await p.waitForTimeout(1200);
   await p.locator('[data-action-change=catalogueLive]').selectOption('0'); await p.waitForTimeout(400);

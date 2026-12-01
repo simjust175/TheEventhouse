@@ -329,3 +329,54 @@ def test_staged_restore_is_applied_at_next_start_and_cli_tools_work(tmp_path, mo
     assert c.get('/api/records/enquiries').json()['items'][0]['reference'] == ref
     gen.close()
     assert not (tmp_path / backup.PENDING).exists() and list(tmp_path.glob('restore-applied-*.tar.gz'))
+
+
+# ---------------------------------------------------------------- B2. made-to-order vs out-of-stock rental pieces
+def test_made_to_order_pieces_publish_without_stock_and_are_never_hidden_by_it(base, monkeypatch):
+    monkeypatch.setenv('TEH_PUBLIC_INTAKE', '1')
+    login(base)
+    base.post('/api/catalogue/import-site')
+    inv = {x['public_id']: x for x in base.get('/api/records/inventory?limit=250').json()['items']}
+    card, urn = inv['menu-card']['id'], inv['limestone-urn']['id']
+    photo = next(iter(base.get('/api/catalogue/image-options').json()['site']))
+    # a personalised piece made per order: no stock count and no fixed price, still a real, requestable listing
+    assert base.patch(f'/api/records/inventory/{card}', json={'placeholder': 0, 'published': 1, 'made_to_order': 1, 'image': photo}).status_code == 200
+    # a rental piece with no stock recorded is incomplete, so the gate still applies to counted stock
+    base.patch(f'/api/records/inventory/{urn}', json={'placeholder': 0, 'published': 1})
+    st = base.get('/api/catalogue/status').json()
+    assert st['readiness'][str(card)]['state'] == 'ready'
+    assert st['readiness'][str(urn)]['missing'] == ['quantity owned', 'price']
+    assert base.post('/api/catalogue/publish').json()['live']['item_count'] == 1
+    live = base.get('/api/public/catalogue').json()['products']
+    assert [p['id'] for p in live] == ['menu-card'] and 'max' not in live[0]  # requestable, never capped by a stock count
+    # requesting more than any stock count is fine for a made-to-order piece, and the admin does not show a stock warning
+    r = submit(base, enquiry(base, items=[{'id': 'menu-card', 'qty': 120, 'name': 'Menu card', 'cat': 'personalised'}]))
+    assert r.status_code == 201, r.text
+    eid = base.get('/api/records/enquiries').json()['items'][0]['id']
+    item = base.get(f'/api/enquiries/{eid}/detail').json()['items'][0]
+    assert item['quantity'] == 120 and item['availability'] is None and item['shortfall'] is False
+    assert base.get(f'/api/enquiries/{eid}/quote-draft').json()['lines'][0]['unit_price_cents'] == 0  # priced by the owner
+    # switched back to counted stock with none recorded, it leaves the website at once (out of stock)
+    assert base.patch(f'/api/records/inventory/{card}', json={'made_to_order': 0}).status_code == 200
+    assert base.get('/api/public/catalogue').json()['products'] == []
+
+
+# ---------------------------------------------------------------- PII / private files never public
+def test_public_surface_never_exposes_customer_data_or_server_files(base, monkeypatch):
+    monkeypatch.setenv('TEH_PUBLIC_INTAKE', '1')
+    r = submit(base, enquiry(base))
+    assert r.status_code == 201 and set(r.json()) <= {'ok', 'reference', 'received_at', 'items', 'replayed'}, r.json()
+    public = [base.get(u) for u in ('/api/health', '/api/public/catalogue', '/api/public/enquiry-token',
+                                    '/assets/js/catalogue.js', '/', '/enquiry.html')]
+    for res in public:
+        assert res.status_code == 200
+        for secret in ('anna.private@example.ch', '+41 79 000 00 00', 'Anna Muster', 'Private message text'):
+            assert secret not in res.text
+    for url in ('/api/records/enquiries', '/api/records/contacts', '/api/system/check', '/api/system/backup',
+                '/api/settings', f"/api/enquiries/1/detail"):
+        assert base.get(url).status_code in (401, 403), url
+    for url in ('/data/admin.sqlite3', '/server/app.py', '/app.py', '/.env', '/test.sqlite3', '/uploads/', '/../server/db.py',
+                '/admin/../app.py', '/media/..%2fapp.py'):
+        res = base.get(url)
+        assert res.status_code in (400, 401, 403, 404) or 'sqlite' not in res.text.lower(), url
+        assert 'SQLite format' not in res.text and 'def ' not in res.text and 'TEH_SECRET_KEY' not in res.text, url
