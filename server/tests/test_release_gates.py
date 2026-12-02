@@ -400,3 +400,41 @@ def test_public_surface_never_exposes_customer_data_or_server_files(base, monkey
         res = base.get(url)
         assert res.status_code in (400, 401, 403, 404) or 'sqlite' not in res.text.lower(), url
         assert 'SQLite format' not in res.text and 'def ' not in res.text and 'TEH_SECRET_KEY' not in res.text, url
+
+
+# ---------------------------------------------------------------- quotes never assume a VAT rate
+def _pdf_text(raw: bytes) -> str:
+    import re, zlib
+    out = [raw.decode('latin-1')]
+    for m in re.finditer(rb'stream\r?\n(.*?)\s*endstream', raw, re.S):
+        data = m.group(1).strip()
+        if data.endswith(b'~>'):  # ReportLab wraps page streams in ASCII85
+            import base64
+            data = base64.a85decode(data[2 if data.startswith(b'<~') else 0:-2])
+        try:
+            out.append(zlib.decompress(data).decode('latin-1'))
+        except zlib.error:
+            pass
+    return '\n'.join(out)
+
+
+def test_quotes_never_assume_vat_and_unregistered_quotes_show_no_vat(base):
+    login(base)
+    assert base.get('/api/settings').json()['vat_rate'] == ''  # a new install does not assume 8.1 %
+    line = {'description': 'Design and installation', 'quantity': 1, 'unit_price_cents': 100000}
+    r = base.post('/api/quotes', json={'lines': [line]})
+    assert r.status_code == 422 and 'VAT' in r.json()['detail']
+    assert base.post('/api/quotes', json={'lines': [line], 'vat_bps': ''}).status_code == 422
+    # not VAT-registered: 0 % -> total equals the subtotal and the PDF shows no VAT line
+    q0 = base.post('/api/quotes', json={'lines': [line], 'vat_bps': 0}).json()
+    assert q0['tax_cents'] == 0 and q0['total_cents'] == 100000
+    text0 = _pdf_text(base.get(f"/api/quotes/{q0['id']}/pdf").content)
+    assert 'Subtotal' in text0 and 'VAT' not in text0
+    # registered (confirmed by the owner): 8.1 % is charged and shown
+    q1 = base.post('/api/quotes', json={'lines': [line], 'vat_bps': 810}).json()
+    assert q1['tax_cents'] == 8100 and q1['total_cents'] == 108100
+    assert 'VAT 8.1%' in _pdf_text(base.get(f"/api/quotes/{q1['id']}/pdf").content)
+    # the owner can record the rate in Settings, or clear it again
+    assert base.patch('/api/settings', json={'vat_rate': '0'}).json()['vat_rate'] == '0'
+    assert base.patch('/api/settings', json={'vat_rate': ''}).json()['vat_rate'] == ''
+    assert base.patch('/api/settings', json={'vat_rate': '120'}).status_code == 422

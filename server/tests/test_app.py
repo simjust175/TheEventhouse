@@ -116,7 +116,7 @@ def test_stock_reduction_and_event_deletion_guard(client):
 
 def test_quote_revision_history_and_media_video(client):
     login(client)
-    q=client.post('/api/quotes',json={'lines':[{'description':'One-day styling','quantity':1,'unit_price_cents':15500}]}).json()
+    q=client.post('/api/quotes',json={'lines':[{'description':'One-day styling','quantity':1,'unit_price_cents':15500}],'vat_bps':810}).json()
     assert len(client.get(f'/api/quotes/{q["id"]}/revisions').json()['items'])==1
     assert client.patch(f'/api/quotes/{q["id"]}',json={'lines':[{'description':'One-day styling','quantity':2,'unit_price_cents':15500}]}).status_code==200
     revs=client.get(f'/api/quotes/{q["id"]}/revisions').json()['items']

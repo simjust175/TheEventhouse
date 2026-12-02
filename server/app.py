@@ -501,7 +501,9 @@ def quote_get(id: int, user=Depends(current_user)):
 async def quote_create(req: Request, user=Depends(current_user)):
     payload = json_obj(await req.json()); lines = validate_lines(payload.get('lines', []))
     discount = int_in(payload.get('discount_cents', 0))
-    vat = int_in(payload.get('vat_bps', 810), 0, 10000)
+    if payload.get('vat_bps') in (None, ''):  # never assume a VAT rate: it depends on the studio's registration
+        raise HTTPException(422, 'Enter the VAT rate for this quote (0 if the business is not VAT-registered).')
+    vat = int_in(payload.get('vat_bps'), 0, 10000)
     math = quote_math(lines, discount, vat)
     enquiry_id = int_in(payload['enquiry_id'], 1) if payload.get('enquiry_id') else None
     contact_id = int_in(payload['contact_id'], 1) if payload.get('contact_id') else None
@@ -625,7 +627,8 @@ def quote_pdf(id: int, user=Depends(current_user)):
     if y < 160:
         p.showPage(); y = h - 60
     y -= 15; p.line(48, y + 12, w - 48, y + 12)
-    for key, label in [('subtotal_cents', 'Subtotal'), ('discount_cents', 'Discount'), ('tax_cents', f'VAT {q["vat_bps"] / 100:g}%'), ('total_cents', 'Total')]:
+    rows_ = [('subtotal_cents', 'Subtotal'), ('discount_cents', 'Discount'), ('tax_cents', f'VAT {q["vat_bps"] / 100:g}%'), ('total_cents', 'Total')]
+    for key, label in [r for r in rows_ if r[0] != 'tax_cents' or q['vat_bps']]:  # no VAT line when none is charged
         p.setFont('Helvetica-Bold' if key == 'total_cents' else 'Helvetica', 11)
         p.drawRightString(w - 165, y, label); p.drawRightString(w - 48, y, f'CHF {q[key] / 100:,.2f}'); y -= 24
     if q.get('notes'):
@@ -744,7 +747,9 @@ async def settings_patch(req: Request, user=Depends(current_user)):
         for k, v in obj.items():
             if k not in SETTING_KEYS:
                 continue
-            if k == 'vat_rate':
+            if k == 'vat_rate' and str(v).strip() == '':
+                v = ''  # unset: quotes then ask for the rate each time
+            elif k == 'vat_rate':
                 try:
                     if Decimal(str(v)) < 0 or Decimal(str(v)) > 100:
                         raise ValueError()

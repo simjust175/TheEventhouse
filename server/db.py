@@ -266,7 +266,7 @@ def init_db():
             c.execute('INSERT INTO users(username,password_salt,password_hash,role,created_at) VALUES(?,?,?,?,?)',
                       (os.environ.get('TEH_ADMIN_USERNAME', 'owner'), salt, hashed, 'owner', utcnow()))
         for k, v in {'business_name': 'The Event House', 'business_email': '', 'business_phone': '',
-                     'vat_rate': '8.1', 'service_regions': 'Switzerland', 'currency': 'CHF',
+                     'vat_rate': '', 'service_regions': 'Switzerland',  # VAT: not assumed until the owner confirms registration 'currency': 'CHF',
                      'site_integration_connected': 'false'}.items():
             c.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)', (k, v))
         secret_key(c)
