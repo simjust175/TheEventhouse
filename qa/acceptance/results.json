@@ -1,370 +1,656 @@
 {
   "base": "http://127.0.0.1:4870/",
-  "run": "2026-12-01T22:02:51.491Z",
-  "passed": 73,
-  "total": 73,
-  "results": [
+  "staging": false,
+  "commit": "a67ad7e9b387",
+  "run": "2026-12-02T13:34:58.302Z",
+  "passed": 96,
+  "total": 96,
+  "steps": [
     {
-      "name": "owner API login",
-      "ok": true,
-      "detail": "{\"username\":\"owner\",\"role\":\"owner\",\"csrf\":\"6BwsitIKDDt06gbSZ_-V-Mz0Fxq7gFtPbDipwNmLBzQ\"}"
+      "step": 1,
+      "title": "Customer browses",
+      "status": "INCOMPLETE",
+      "passed": 8,
+      "total": 8,
+      "failed": [],
+      "pending": [
+        "Browse the real client catalogue on staging (only preview placeholders exist locally)"
+      ]
     },
     {
+      "step": 2,
+      "title": "Customer selects",
+      "status": "PASS",
+      "passed": 11,
+      "total": 11,
+      "failed": [],
+      "pending": []
+    },
+    {
+      "step": 3,
+      "title": "Customer submits",
+      "status": "PASS",
+      "passed": 24,
+      "total": 24,
+      "failed": [],
+      "pending": []
+    },
+    {
+      "step": 4,
+      "title": "Owner receives",
+      "status": "INCOMPLETE",
+      "passed": 22,
+      "total": 22,
+      "failed": [],
+      "pending": [
+        "Real alert delivery (configured Resend + internal inbox) on staging"
+      ]
+    },
+    {
+      "step": 5,
+      "title": "Owner quotes",
+      "status": "INCOMPLETE",
+      "passed": 7,
+      "total": 7,
+      "failed": [],
+      "pending": [
+        "Record the client's confirmed VAT status in Settings (0 if not VAT-registered)"
+      ]
+    },
+    {
+      "step": 6,
+      "title": "Owner publishes",
+      "status": "PASS",
+      "passed": 14,
+      "total": 14,
+      "failed": [],
+      "pending": []
+    },
+    {
+      "step": 7,
+      "title": "Operations survive",
+      "status": "INCOMPLETE",
+      "passed": 10,
+      "total": 10,
+      "failed": [],
+      "pending": [
+        "HTTPS, Secure cookie, production configuration and persistent disk (staging only)"
+      ]
+    }
+  ],
+  "results": [
+    {
+      "step": 7,
+      "name": "health: service answers",
+      "ok": true,
+      "detail": "{\"status\":\"ok\",\"app\":\"event-house\",\"public_intake_enabled\":true,\"catalogue_version\":0,\"owner_alerts_configured\":false,\"commit\":\"a67ad7e9b387\"}"
+    },
+    {
+      "step": 7,
+      "name": "owner API login",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 1,
+      "name": "desktop: every listing shows a category",
+      "ok": true,
+      "detail": "18"
+    },
+    {
+      "step": 1,
+      "name": "desktop: no listing shows an invented price",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 1,
+      "name": "desktop: preview listings are labelled as placeholders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 2,
       "name": "desktop: two pieces from different categories in basket",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 2,
+      "name": "desktop: every \"add\" control has an accessible name",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "step": 2,
       "name": "desktop: quantities changed in drawer",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 2,
       "name": "desktop: enquiry page lists both pieces",
       "ok": true,
       "detail": "2"
     },
     {
+      "step": 3,
       "name": "desktop: empty submit shows field errors and posts nothing",
       "ok": true,
       "detail": "[\"Please tell us your name.\",\"Please enter a valid email address.\",\"Please confirm we may reply to you.\"]"
     },
     {
+      "step": 3,
       "name": "desktop: consent is required",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "desktop: consent error clears once ticked",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "desktop: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-SDF55"
+      "detail": "EH-2612-G53VR"
     },
     {
+      "step": 3,
       "name": "desktop: basket cleared only after success",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "desktop: selection column confirms what was sent",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "desktop: success copy says it is not a booking",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "desktop: no horizontal overflow on confirmation",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "desktop: exactly one enquiry stored",
+      "step": 4,
+      "name": "desktop: exactly one enquiry stored (after a double-click)",
       "ok": true,
-      "detail": "[\"EH-2612-SDF55\"]"
+      "detail": "[\"EH-2612-G53VR\"]"
     },
     {
+      "step": 4,
       "name": "desktop: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabi"
+      "detail": "[{\"id\":1,\"enquiry_id\":1,\"product_id\":\"limestone-urn\",\"name\":\"Limestone Urn Vase\",\"category\":\"decor\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabil"
     },
     {
+      "step": 4,
       "name": "desktop: stored event details",
       "ok": true,
       "detail": "{\"date\":\"2027-06-15\",\"g\":\"30 to 80\",\"o\":\"Birthday\",\"t\":\"Private celebration\"}"
     },
     {
+      "step": 4,
       "name": "desktop: stored services",
       "ok": true,
-      "detail": "[\"Event planning\",\"Rentals\",\"Florals\",\"Lighting & sound\"]"
+      "detail": "[\"Event planning\",\"Florals\",\"Lighting & sound\"]"
     },
     {
+      "step": 1,
+      "name": "mobile: every listing shows a category",
+      "ok": true,
+      "detail": "18"
+    },
+    {
+      "step": 1,
+      "name": "mobile: no listing shows an invented price",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 1,
+      "name": "mobile: preview listings are labelled as placeholders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 2,
       "name": "mobile: two pieces from different categories in basket",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 2,
+      "name": "mobile: every \"add\" control has an accessible name",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "step": 2,
       "name": "mobile: quantities changed in drawer",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 2,
       "name": "mobile: enquiry page lists both pieces",
       "ok": true,
       "detail": "2"
     },
     {
+      "step": 3,
       "name": "mobile: empty submit shows field errors and posts nothing",
       "ok": true,
       "detail": "[\"Please tell us your name.\",\"Please enter a valid email address.\",\"Please confirm we may reply to you.\"]"
     },
     {
+      "step": 3,
       "name": "mobile: consent is required",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "mobile: consent error clears once ticked",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "mobile: success shows server reference",
       "ok": true,
-      "detail": "EH-2612-9AEVL"
+      "detail": "EH-2612-R9Y24"
     },
     {
+      "step": 3,
       "name": "mobile: basket cleared only after success",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "mobile: selection column confirms what was sent",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "mobile: success copy says it is not a booking",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "mobile: no horizontal overflow on confirmation",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 4,
       "name": "mobile: exactly one enquiry stored",
       "ok": true,
-      "detail": "[\"EH-2612-9AEVL\"]"
+      "detail": "[\"EH-2612-R9Y24\"]"
     },
     {
+      "step": 4,
       "name": "mobile: stored basket lines and quantities",
       "ok": true,
-      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"amber-candle\",\"name\":\"Amber Glass Candle\",\"category\":\"candles\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabi"
+      "detail": "[{\"id\":3,\"enquiry_id\":2,\"product_id\":\"limestone-urn\",\"name\":\"Limestone Urn Vase\",\"category\":\"decor\",\"quantity\":2,\"note\":\"\",\"inventory_id\":null,\"fulfilment_type\":\"in_house\",\"position\":0,\"price_cents\":null,\"quantity_owned\":null,\"inventory_status\":null,\"placeholder\":null,\"made_to_order\":null,\"availabil"
     },
     {
+      "step": 4,
       "name": "mobile: stored event details",
       "ok": true,
       "detail": "{\"date\":\"2027-06-15\",\"g\":\"30 to 80\",\"o\":\"Birthday\",\"t\":\"Private celebration\"}"
     },
     {
+      "step": 4,
       "name": "mobile: stored services",
       "ok": true,
-      "detail": "[\"Event planning\",\"Rentals\",\"Florals\",\"Lighting & sound\"]"
+      "detail": "[\"Event planning\",\"Florals\",\"Lighting & sound\"]"
     },
     {
+      "step": 3,
       "name": "failure: network error shows an error, not success",
       "ok": true,
       "detail": "We could not confirm that your enquiry was received.Please check your connection and press “Send enquiry” again. If the first attempt did arrive, it will not be sent twice."
     },
     {
+      "step": 3,
       "name": "failure: basket kept after error",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "failure: form data kept after error",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "failure: server error says \"not been sent\"",
       "ok": true,
       "detail": "Your enquiry has not been sent.Something went wrong on our side. Your details are still here: please try again."
     },
     {
+      "step": 3,
       "name": "failure: server field error shown on the field",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "failure: lost response is not shown as success",
       "ok": true,
       "detail": "We could not confirm that your enquiry was received.Please check your connection and press “Send enquiry” again. If the first attempt did arrive, it will not be sent twice."
     },
     {
+      "step": 3,
       "name": "failure: server did store the lost-response attempt",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 3,
       "name": "failure: retry confirms the same single enquiry",
       "ok": true,
-      "detail": "[\"EH-2612-VPRZS\"]"
+      "detail": "[\"EH-2612-V5NSE\"]"
     },
     {
+      "step": 4,
+      "name": "spam: the sender gets the normal acknowledgement (nothing revealed)",
+      "ok": true,
+      "detail": "{\"ok\":true,\"reference\":\"EH-2612-HKZLB\",\"received_at\":\"2026-12-02T13:34:10+00:00\",\"items\":0}"
+    },
+    {
+      "step": 4,
+      "name": "spam: held out of the enquiry list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 4,
+      "name": "spam: kept in the \"suspected spam\" list for the owner",
+      "ok": true,
+      "detail": "[\"honeypot, submitted too quickly\"]"
+    },
+    {
+      "step": 4,
+      "name": "spam: no owner alert for held enquiries",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 4,
       "name": "admin: owner signs in",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 4,
       "name": "admin: enquiry listed with its reference",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 4,
       "name": "admin: list shows piece count",
       "ok": true,
-      "detail": "EH-2612-SDF55Ada desktop mx58rtcvPrivate celebrationBirthday15 Jun 20276 (2 items)Newjust now"
+      "detail": "EH-2612-G53VRAda desktop mx662j63Private celebrationBirthday15 Jun 20276 (2 items)Newjust now"
     },
     {
+      "step": 4,
       "name": "admin: detail shows requested pieces and quantities",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 4,
       "name": "admin: detail shows consent and services",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "admin: quote pre-filled from the basket",
-      "ok": true,
-      "detail": "{\"descs\":[\"Amber Glass Candle\",\"Linen Tablecloth\"],\"qtys\":[\"2\",\"4\"]}"
-    },
-    {
-      "name": "admin: live total matches (25 + 140 + 650 = 815, +8.1% VAT)",
-      "ok": true,
-      "detail": "SubtotalCHF 815.00Discount− CHF 0.00VAT (8.1%)CHF 66.02TotalCHF 881.02"
-    },
-    {
-      "name": "admin: quote saved, linked, enquiry marked quoted",
-      "ok": true,
-      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-9467C7\",\"status\":\"draft\",\"total_cents\":88102,\"created_at\":\"2026-12-01T22:02:05+00:00\"}]"
-    },
-    {
-      "name": "admin: private notes saved",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "admin: quotation PDF downloads",
-      "ok": true,
-      "detail": ""
-    },
-    {
+      "step": 4,
       "name": "alerts: without credentials the owner alert is shown as not sent (never faked)",
       "ok": true,
-      "detail": "Owner alertNot sent: email alerts are not set up RetryQuotesTEH-2026-9467C7 · Dr"
+      "detail": "Owner alertNot sent: email alerts are not set up Retry\n      Requested piecesPie"
     },
     {
+      "step": 4,
       "name": "alerts: retry without credentials still reports not sent",
       "ok": true,
       "detail": ""
     },
     {
-      "name": "backup: owner can download a backup archive from Settings",
+      "step": 5,
+      "name": "admin: quote pre-filled from the basket",
       "ok": true,
-      "detail": "event-house-backup-20261201-220214.tar.gz"
+      "detail": "{\"descs\":[\"Limestone Urn Vase\",\"Amber Glass Candle\"],\"qtys\":[\"2\",\"4\"]}"
     },
     {
+      "step": 5,
+      "name": "quote: VAT field starts empty while VAT status is unconfirmed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 5,
+      "name": "quote: cannot be saved without a VAT rate",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 5,
+      "name": "quote: live total matches (25 + 140 + 650 = 815, VAT 0% = 0.00)",
+      "ok": true,
+      "detail": "SubtotalCHF 815.00Discount− CHF 0.00VAT (0%)CHF 0.00TotalCHF 815.00"
+    },
+    {
+      "step": 5,
+      "name": "quote: saved with the right total, linked, enquiry marked quoted",
+      "ok": true,
+      "detail": "[{\"id\":1,\"ref\":\"TEH-2026-97AC17\",\"status\":\"draft\",\"total_cents\":81500,\"created_at\":\"2026-12-02T13:34:17+00:00\"}]"
+    },
+    {
+      "step": 5,
+      "name": "admin: private notes saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 5,
+      "name": "quote: PDF downloads",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 6,
       "name": "catalogue: status bar shows the preview listings and their placeholders",
       "ok": true,
       "detail": "WEBSITE CATALOGUEThe website shows its built-in preview listings (placeholders)0 pieces ready to publish · 18 placeholders (never published) Publish to website"
     },
     {
+      "step": 6,
       "name": "catalogue: imported pieces are marked Placeholder",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: nothing publishable while only placeholders exist",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: a piece without a price is Incomplete and says what is missing",
       "ok": true,
-      "detail": "Amber Hurricane Candle mx58rtcvamber-candleCandles & lighting24CHF 0.00IncompleteNeeds priceActive"
+      "detail": "Amber Hurricane Candle mx662j63amber-candleCandles & lighting24CHF 0.00IncompleteNeeds priceActive"
     },
     {
+      "step": 6,
       "name": "catalogue: incomplete pieces cannot be published",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: complete real stock is Ready",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: publish creates a live version with only the real piece",
       "ok": true,
-      "detail": "WEBSITE CATALOGUELive on the website: version 1, 1 piece in stock1 piece ready to publish · 17 placeholders (never published)Live version Built-in preview listingsv1 · 1 items · 01 Dec 2026 Publish to website"
+      "detail": "WEBSITE CATALOGUELive on the website: version 1, 1 piece in stock1 piece ready to publish · 17 placeholders (never published)Live version Built-in preview listingsv1 · 1 items · 02 Dec 2026 Publish to website"
     },
     {
+      "step": 6,
       "name": "catalogue: public Collection shows only the published real piece",
       "ok": true,
-      "detail": "Amber Hurricane Candle mx58rtcv"
+      "detail": "Amber Hurricane Candle mx662j63"
     },
     {
+      "step": 6,
       "name": "catalogue: \"placeholders\" notice hidden for a real catalogue",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: basket cannot exceed owned stock (24)",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: zero-stock piece is not offered on the website",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: a made-to-order piece needs no stock count and stays Ready",
       "ok": true,
-      "detail": "Amber Hurricane Candle mx58rtcvamber-candleCandles & lightingMade to orderCHF 12.50Ready · on websiteActive"
+      "detail": "Amber Hurricane Candle mx662j63amber-candleCandles & lightingMade to orderCHF 12.50Ready · on websiteActive"
     },
     {
+      "step": 6,
       "name": "catalogue: a made-to-order piece stays on the website and is not capped by stock",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 6,
       "name": "catalogue: rollback restores the preview listings with their notice",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 2,
       "name": "mobile: enquiry page has no horizontal overflow",
       "ok": true,
       "detail": "0"
     },
     {
+      "step": 2,
       "name": "mobile: error alert visible and within the viewport width",
       "ok": true,
       "detail": "{\"x\":16.640625,\"y\":165.9375,\"width\":356.71875,\"height\":116.046875}"
     },
     {
+      "step": 2,
       "name": "mobile: service options are ≥ 40px touch targets",
       "ok": true,
       "detail": "[41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375,41.59375]"
     },
     {
+      "step": 1,
       "name": "home: grouped service taxonomy shown",
       "ok": true,
       "detail": "[\"Planning & design\",\"Florals & balloons\",\"Décor & rentals\",\"Lighting & sound\",\"Premium tableware\",\"Personalised items\"]"
     },
     {
+      "step": 1,
       "name": "mobile: homepage has no horizontal overflow",
       "ok": true,
       "detail": ""
     },
     {
+      "step": 4,
       "name": "mobile: admin enquiry drawer fits the phone",
       "ok": true,
       "detail": "{\"x\":0,\"y\":0,\"width\":390,\"height\":844}"
     },
     {
+      "step": 7,
+      "name": "ops: admin data requires sign-in",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "step": 7,
+      "name": "ops: session cookie is HttpOnly and SameSite=Strict",
+      "ok": true,
+      "detail": "teh_session=…; HttpOnly; Max-Age=43200; Path=/; SameSite=strict"
+    },
+    {
+      "step": 7,
+      "name": "ops: a forged X-Forwarded-For does not change the client address",
+      "ok": true,
+      "detail": "127.0.0.1 -> 127.0.0.1"
+    },
+    {
+      "step": 7,
+      "name": "ops: unknown Host header is refused",
+      "ok": true,
+      "detail": "400"
+    },
+    {
+      "step": 7,
+      "name": "backup: owner can download a backup archive from Settings",
+      "ok": true,
+      "detail": "event-house-backup-20261202-133457.tar.gz"
+    },
+    {
+      "step": 7,
+      "name": "ops: data survived a service restart (ops drill)",
+      "ok": true,
+      "detail": "{\"checked_at\":\"2026-12-02T13:33:33.183Z\",\"commit\":\"a67ad7e9b387\"}"
+    },
+    {
+      "step": 7,
+      "name": "ops: a backup was restored and verified (ops drill)",
+      "ok": true,
+      "detail": "{\"marker_deleted_at\":\"2026-12-02T13:33:33.975Z\",\"checked_at\":\"2026-12-02T13:33:39.009Z\",\"commit\":\"a67ad7e9b387\"}"
+    },
+    {
+      "step": 4,
+      "name": "limits: repeated submissions are rate limited even with forged forwarding headers",
+      "ok": true,
+      "detail": "no 429 within 25 attempts"
+    },
+    {
+      "step": 4,
+      "name": "limits: the refusal reveals no customer data",
+      "ok": true,
+      "detail": "{\"ok\":false,\"code\":\"rate_limited\",\"detail\":\"We have received several enquiries from you in a short time. Please wait a few minutes and try again.\"}"
+    },
+    {
+      "step": 7,
       "name": "no page errors or console errors",
       "ok": true,
       "detail": ""

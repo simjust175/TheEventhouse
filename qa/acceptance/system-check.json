@@ -1,0 +1,26 @@
+{
+  "production_mode": false,
+  "problems": [],
+  "public_intake_enabled": true,
+  "request_scheme": "http",
+  "session_cookie_secure": false,
+  "trusted_proxy_hops": 0,
+  "client_ip_seen": "(recorded)",
+  "secret_key_from_env": false,
+  "storage": {
+    "database": "(local disposable test folder)/e2e.sqlite3",
+    "uploads": "(local disposable test folder)/uploads",
+    "separate_volume": false,
+    "mount_point": "(local disk)"
+  },
+  "owner_alerts_configured": false,
+  "owner_alerts": {
+    "not_configured": 3
+  },
+  "allowed_public_origins": [],
+  "allowed_hosts": [
+    "127.0.0.1"
+  ],
+  "alert_link_base": "(request host)",
+  "catalogue_version": 0
+}

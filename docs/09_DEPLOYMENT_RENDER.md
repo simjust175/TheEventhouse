@@ -22,8 +22,9 @@ One origin serves the site, the API and the admin, so the enquiry form needs no 
 
 | File | Purpose |
 |---|---|
-| `render.yaml` | Blueprint: service, build/start commands, health check, 1 GB disk at `/var/data`, environment variables. |
-| `server/runtime.py` | Production gates (`TEH_ENV=production`): the app refuses to start without `TEH_SECRET_KEY`, with demo data on, or with the database outside a mounted disk. |
+| `render.yaml` | Blueprint: service, build/start commands, health check, 1 GB disk at `/var/data`, environment variables. It deploys the reviewed PR branch `feat/client-acceptance-core` for staging; change `branch:` to `main` only after the owner approves the merge. |
+| `server/runtime.py` | Production gates (`TEH_ENV=production`): the app refuses to start without `TEH_SECRET_KEY`, with demo data on, without an allowed host or a trusted-proxy setting, or with the database outside a mounted disk. |
+| `tools/e2e-acceptance.mjs`, `tools/ops-drill.mjs` | The seven-step acceptance run and the restart/restore drill, run from a laptop against staging (below). |
 | `server/tools/backup.py`, `restore.py` | Verified backups and restores. The admin also offers **Settings → Download backup**. |
 | `GET /api/system/check` | Signed-in only. Shows what the running instance actually sees: https, secure cookie, client IP, storage, alerts. No secrets. |
 
@@ -31,7 +32,7 @@ Commands, as configured in `render.yaml`:
 
 - **Build:** `pip install --no-cache-dir -r server/requirements.txt`
 - **Start:** `cd server && exec uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips '*'`
-- **Health check:** `GET /api/health` returns `{"status":"ok", "public_intake_enabled": false, ...}`.
+- **Health check:** `GET /api/health` returns `{"status":"ok", "public_intake_enabled": false, "commit": "<deployed commit>", ...}`.
 - **Python:** 3.12 (`PYTHON_VERSION`).
 
 ## Environment variables
@@ -46,7 +47,7 @@ Commands, as configured in `render.yaml`:
 | `TEH_ADMIN_PASSWORD` | set in the dashboard | Used only on first start. It must be 12+ characters mixing types, or a 20+ character passphrase. Change it later with `python tools/reset_password.py`. |
 | `TEH_SEED_DEMO` | `0` | Production refuses `1`. |
 | `TEH_SECURE_COOKIES` | `1` | |
-| `TEH_TRUST_PROXY` | `1` | Number of proxies that append to `X-Forwarded-For`. **Verify in step 6.** |
+| `TEH_TRUST_PROXY` | `1` | Number of proxies that append to `X-Forwarded-For`. **Required in production** (or `TEH_CLIENT_IP_HEADER`): without it a visitor could forge their address and dodge rate limits. **Verify in step 6.** |
 | `TEH_CLIENT_IP_HEADER` | unset | Alternative to the above if verification shows a single trusted header (for example `cf-connecting-ip`). |
 | `TEH_ALLOWED_HOSTS` | `the-event-house.ch,www.the-event-house.ch` | Requests for any other Host name get 400, so forged Host headers can't steer links or origin checks. Render's own `<service>.onrender.com` name is added automatically. `/api/health` is exempt for Render's probe. Production refuses to start with no host at all. |
 | `TEH_PUBLIC_INTAKE` | `0` | **The public form stays closed until the owner approves (step 9).** Anything other than `1` means closed. |
@@ -71,11 +72,11 @@ Commands, as configured in `render.yaml`:
    1. Load `/api/system/check` from two different networks, for example office Wi-Fi and a phone on mobile data. `client_ip_seen` must show each network's real public address.
    2. Repeat with a forged header: `curl -H "X-Forwarded-For: 1.2.3.4" -b <session cookie> https://…/api/system/check`. `client_ip_seen` must **not** change to `1.2.3.4`.
    3. If the address shown is a Render or Cloudflare proxy address instead of the visitor's, try `TEH_TRUST_PROXY=2`, or `TEH_CLIENT_IP_HEADER=cf-connecting-ip`, and repeat.
-7. **Restart persistence test.** Create a test enquiry in the admin, restart the service (Manual Deploy → Restart), and confirm the enquiry is still there. Then delete it.
-8. **Backup and restore drill.**
-   1. Download a backup from Settings and keep it off the server.
-   2. Run `python tools/restore.py <file> --verify-only` locally.
-   3. Rehearse a restore on staging; the procedure is below.
+7. **Restart persistence test** with `tools/ops-drill.mjs` (see *Staging acceptance run* below): `mark`, restart the service (Manual Deploy → Restart), `verify-restart`.
+8. **Backup and restore drill**, continuing the same drill:
+   1. In the Render Shell: `cd server && python tools/backup.py --out /var/data/backups`.
+   2. `delete-marker`, then in the Shell: `python tools/restore.py /var/data/backups/<archive> --on-next-start`, restart, `verify-restore`, `cleanup`.
+   3. Also download a backup from Settings, keep it off the server, and check it locally with `python tools/restore.py <file> --verify-only`.
 9. **(approval) Open the enquiry form.** Set `TEH_PUBLIC_INTAKE=1` and redeploy. Only do this once the privacy wording is final; it currently carries the `draft-2026-12` label.
 10. **(approval) Custom domain.**
     1. In Render, go to Settings → Custom Domains and add `www.<domain>` and the apex domain.
@@ -93,6 +94,30 @@ Commands, as configured in `render.yaml`:
 13. Retire the current static deployment, or point it at Render, so that only one public site exists. The Cloudflare Workers build for this repository already fails on `main`, before and independent of this release.
 
 Deploys with a disk restart the single instance, so there's a few seconds of downtime per deploy. Deploy outside busy hours.
+
+## Staging acceptance run (QUALITY LOCK, issue #2 §C)
+
+The seven journeys are one automated run from a laptop against the exact staging commit. It writes `qa/staging/results.json` with a PASS / FAIL / INCOMPLETE line per step and the commit it tested.
+
+1. **Disposable data first.** Run it before the client's catalogue is loaded: the catalogue journey (step 6) edits, publishes and rolls back only on fresh data.
+2. **(approval) Open the form for the run only.** Set `TEH_PUBLIC_INTAKE=1` on staging; the site is still unannounced and `noindex`. Set it back to `0` afterwards unless launch is approved.
+3. **Ops drill** (restart and restore evidence, merged into step 7):
+   ```bash
+   export TEH_E2E_PASSWORD='<owner password>'   # typed locally, never committed
+   B=https://<service>.onrender.com/
+   node tools/ops-drill.mjs mark --base $B
+   #   Render: Manual Deploy → Restart
+   node tools/ops-drill.mjs verify-restart --base $B
+   #   Render Shell: cd server && python tools/backup.py --out /var/data/backups
+   node tools/ops-drill.mjs delete-marker --base $B
+   #   Render Shell: python tools/restore.py /var/data/backups/<archive> --on-next-start ; then Restart
+   node tools/ops-drill.mjs verify-restore --base $B
+   node tools/ops-drill.mjs cleanup --base $B
+   ```
+4. **The run:** `node tools/e2e-acceptance.mjs --staging --base $B --expect-commit <sha from /api/health>`.
+5. **Second run, after the client materials:** with the client's catalogue published, VAT status recorded in Settings and owner alerts configured, run it again. All seven steps must say PASS. Then check the studio inbox for exactly one alert per test enquiry.
+6. **Limits:** the run uses up this laptop's enquiry allowance (5 per 10 minutes, 20 per day). Wait 10 minutes between runs, at most three runs a day from one network.
+7. **Before handover, reset the test data.** Download a backup for the record, then in the Render Shell move the database aside (`mv /var/data/admin.sqlite3 /var/data/staging-test-<date>.sqlite3`) and restart: the app starts fresh with the bootstrap owner account. Re-import or re-enter the client's catalogue, or restore a backup taken after it was loaded.
 
 ## Backups
 
@@ -121,4 +146,5 @@ In Render, open Events, choose the previous successful deploy, and click Rollbac
 ## What has been verified, and what has not
 
 - **Verified locally** (Windows, Python 3.15, fresh databases): every gate and test listed in `docs/07_ACCEPTANCE_BUILD.md`, including fail-closed intake, the allowed-host check, restart persistence, backup → restore → tamper refusal, production startup refusal, Secure cookies in production mode, spoof-resistant client addresses, and alerts through a mocked provider.
+- **Rehearsed locally (2 Dec):** the seven-step run (96/96 checks; steps 2, 3, 6 PASS, the rest INCOMPLETE only for staging/client items) and the ops drill with two real restarts on one database.
 - **Not verified:** anything on Render itself. That covers the disk mount detection, Render's exact `X-Forwarded-For` behaviour (step 6), HTTPS, SCP access, snapshot retention, Resend delivery, and the custom domain. These belong to the staging rehearsal above.

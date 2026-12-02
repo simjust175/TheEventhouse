@@ -25,7 +25,7 @@ today is a placeholder.
 | **Who gets enquiry alerts and who signs in to the admin?** | One studio address for alerts, and one owner login. Logins are handed over privately, never by plain email. |
 | **Email alerts.** Approve the email service (Resend) so you get an email for each new enquiry. | Yes. Only you receive these emails; customers are never emailed automatically. |
 | **Opening the enquiry form**, once items 5 and 6 are done. | Open it after a test enquiry on the final domain. |
-| **VAT on quotations.** Quotes add Swiss VAT at 8.1% by default. Is the business VAT-registered? | If not registered, set the VAT rate to 0 in Settings so quotes don't charge VAT. Your accountant should confirm. |
+| **VAT on quotations.** Is the business VAT-registered? The admin does not assume a rate: until you confirm it, every quote asks for one. | Record it in Settings: 0 if not registered (quotes then show no VAT line), otherwise the rate your accountant confirms. |
 | **Partner referrals** (Phase 1B) | Not part of this project. We can quote it separately later. |
 
 ## What the project includes

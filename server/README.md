@@ -77,7 +77,7 @@ pytest -q
 node --check admin/assets/app.js
 ```
 
-39 tests, every one on a throwaway database. Email always goes through a mocked provider, so tests never send real email.
+41 tests, every one on a throwaway database. Email always goes through a mocked provider, so tests never send real email.
 
 | File | Covers |
 |---|---|

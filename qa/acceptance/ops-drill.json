@@ -1,0 +1,21 @@
+{
+  "base": "http://127.0.0.1:4870/",
+  "commit": "a67ad7e9b387",
+  "marker": {
+    "id": 1,
+    "name": "Ops drill mx662a6j",
+    "created_at": "2026-12-02T13:33:28.483Z"
+  },
+  "restart_verified": true,
+  "restore_verified": true,
+  "restart": {
+    "checked_at": "2026-12-02T13:33:33.183Z",
+    "commit": "a67ad7e9b387"
+  },
+  "restore": {
+    "marker_deleted_at": "2026-12-02T13:33:33.975Z",
+    "checked_at": "2026-12-02T13:33:39.009Z",
+    "commit": "a67ad7e9b387"
+  },
+  "cleaned_up_at": "2026-12-02T13:33:39.662Z"
+}

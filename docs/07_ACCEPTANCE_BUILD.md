@@ -70,7 +70,7 @@ python -m uvicorn app:app --host 127.0.0.1 --port 4870
 
 - **Login and sessions:** PBKDF2 passwords (strength rule on first start and on reset), HttpOnly SameSite=strict sessions (Secure in production), CSRF plus origin checks on every write, and a login throttle per real client address.
 - **Enquiries:** reference, pieces, held-spam filter, and a drawer with availability on the event date, consent, notes and the owner-alert status.
-- **Quotes:** prepare a quote from the basket, then export a PDF.
+- **Quotes:** prepare a quote from the basket, then export a PDF. **VAT is never assumed:** a new install has no rate, each quote needs one until Settings records the studio's status, and at 0% the PDF shows no VAT line.
 - **Catalogue:** readiness column, publish and rollback.
 - **Settings → Download backup.**
 - **Not connected:** "Website Content" saves drafts to an API that the public pages don't read. Website text changes are made in `src/pages`. This is documented as a limitation, not a launch blocker.
@@ -100,18 +100,20 @@ python -m uvicorn app:app --host 127.0.0.1 --port 4870
 - A CMS rebuild.
 - Customer email.
 
-## Test results (local, 1 December 2026)
+## Test results (local; backend and acceptance 2 December 2026 at `a67ad7e`, site suites 1 December)
 
 | Suite | Result |
 |---|---|
-| `server` pytest: intake, security, idempotency, quarantine, catalogue gate incl. made-to-order, alerts (mocked), proxy/host/CSRF/cookies, no public PII, production gates, restart, backup/restore | **39 / 39** |
-| `tools/e2e-acceptance.mjs`: real Chrome against the real backend on a fresh database (details below) | **73 / 73** |
+| `server` pytest: intake, security, idempotency, quarantine, catalogue gate incl. made-to-order, alerts (mocked), proxy/host/CSRF/cookies, no public PII, VAT never assumed, production gates, restart, backup/restore | **41 / 41** |
+| `tools/e2e-acceptance.mjs`: the seven-step acceptance journey in real Chrome against the real backend, fresh database, with the `tools/ops-drill.mjs` restart and restore drill (details below and in `docs/11`) | **96 / 96**: steps 2, 3, 6 PASS; 1, 4, 5, 7 INCOMPLETE only for staging and client items |
 | `tools/interaction-test.mjs` desktop 1440 / mobile 390 | **37 / 37**, **36 / 36** |
 | `tools/verify-forms.mjs` | **178 / 178** |
 | `tools/verify-carousel.mjs` | **80 / 80** |
 | `tools/verify-refine.mjs` | **85 / 85** |
 | `tools/verify-motion.mjs` | **69 / 69** |
 | `node tools/build.mjs`, `export-catalogue-seed.mjs --check` | no drift |
+
+The site suites (interactions to motion) last ran on 1 December. No file in `site/` or `src/` has changed since. GitHub CI runs the backend tests and the build drift check on every push.
 
 The browser acceptance run covers the following, on desktop and at 390 px:
 - the customer journey: browse → add pieces → change quantities → event details → consent → submit → stored, with the exact basket;
@@ -128,7 +130,7 @@ The motion suite's 390 px frame-rate check runs under 4× CPU throttling and dep
 ## Before the website can go live
 
 1. **Hosting (approval):** the Render instance and disk.
-2. **Staging rehearsal:** client-address check, restart, backup and restore drill.
+2. **Staging rehearsal:** the seven-step acceptance run and the ops drill on the staging commit (`docs/09`, *Staging acceptance run*).
 3. **Client materials (`docs/10`):** final name and logo, the real catalogue (≤ 30 pieces with photos, prices and quantities), event photography, business contact details, privacy and consent wording.
 4. **Domain and HTTPS (approval).**
 5. **Resend domain verification and alert test (approval).**
