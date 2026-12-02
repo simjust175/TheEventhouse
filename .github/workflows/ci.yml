@@ -1,0 +1,44 @@
+# Targeted checks for pull requests: backend tests on the Python version Render uses, and a check that the
+# built site/ and the catalogue seed match their sources. No secrets, no deploys, read-only token.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/**']   # feature branches are covered by their pull request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'        # keep in step with PYTHON_VERSION in render.yaml
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - run: pip install -r server/requirements.txt
+      - name: Backend tests (throwaway databases, mocked email provider)
+        working-directory: server
+        run: python -m pytest -q
+
+  site-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Built pages match src/
+        run: node tools/build.mjs && git diff --exit-code -- site
+      - name: Catalogue seed matches products.js
+        run: node tools/export-catalogue-seed.mjs --check

@@ -7,6 +7,22 @@
   var titleEl = $('[data-cat-title]'), countEl = $('[data-cat-count]');
   var arrow = '<svg class="arrow" viewBox="0 0 24 12" aria-hidden="true"><use href="#i-arrow"/></svg>';
 
+  /* ---------- category tabs follow the live catalogue: hide empty ones, add any new ones ---------- */
+  (function () {
+    var bar = tabs.length && tabs[0].parentNode, used = {};
+    TEH_PRODUCTS.forEach(function (p) { used[p.cat] = true; });
+    tabs.forEach(function (t) { var f = t.getAttribute('data-filter'); if (f !== 'all' && !used[f]) t.hidden = true; });
+    TEH_CATEGORIES.forEach(function (c) {
+      var t = bar && bar.querySelector('[data-filter="' + c.id + '"]');
+      if (t) { t.textContent = c.label; return; }
+      if (!bar || !used[c.id]) return;
+      t = document.createElement('button'); t.type = 'button'; t.className = 'tab';
+      t.setAttribute('aria-pressed', 'false'); t.setAttribute('data-filter', c.id); t.textContent = c.label;
+      bar.appendChild(t); tabs.push(t);
+    });
+    tabs = tabs.filter(function (t) { return !t.hidden; });
+  })();
+
   /* ---------- catalogue ---------- */
   grid.innerHTML = TEH_PRODUCTS.map(function (p) {
     return '<article class="ccard" id="p-' + p.id + '" data-cat="' + p.cat + '">' +
@@ -16,6 +32,11 @@
       '<button class="link-arrow" type="button" data-add="' + p.id + '">Add to enquiry ' + arrow + '</button></article>';
   }).join('');
   var cards = $$('.ccard', grid);
+  // the "placeholders" notice belongs to the built-in preview listings only, never to a published catalogue
+  var previewNote = $('[data-preview-note]');
+  if (previewNote && window.TEH_CATALOGUE_VERSION) previewNote.hidden = true;
+  // editorial "Add to enquiry" links name specific pieces: hide any the live catalogue no longer offers
+  $$('[data-add]').forEach(function (b) { if (!b.closest('[data-qv-dialog]') && b.getAttribute('data-add') && !TEH_FIND(b.getAttribute('data-add'))) b.hidden = true; });
 
   function apply(f, animate) {
     var label = f === 'all' ? null : TEH.catLabel(f);
@@ -72,9 +93,10 @@
   }
   document.addEventListener('click', function (e) { var t = e.target.closest('[data-qv]'); if (t) { e.preventDefault(); openQV(t.getAttribute('data-qv')); } });
   $$('[data-qv-close]', dlg).forEach(function (b) { b.addEventListener('click', closeQV); });
-  $('[data-qv-inc]', dlg).addEventListener('click', function () { qty.value = Math.min(999, (parseInt(qty.value, 10) || 1) + 1); });
+  var qvMax = function () { return TEH.maxQty ? TEH.maxQty(addBtn.getAttribute('data-add')) : 999; };
+  $('[data-qv-inc]', dlg).addEventListener('click', function () { qty.value = Math.min(qvMax(), (parseInt(qty.value, 10) || 1) + 1); });
   $('[data-qv-dec]', dlg).addEventListener('click', function () { qty.value = Math.max(1, (parseInt(qty.value, 10) || 1) - 1); });
-  qty.addEventListener('change', function () { qty.value = Math.max(1, Math.min(999, parseInt(qty.value, 10) || 1)); });
+  qty.addEventListener('change', function () { qty.value = Math.max(1, Math.min(qvMax(), parseInt(qty.value, 10) || 1)); });
 
   // deep link from the homepage, e.g. collection.html#p-limestone-urn
   if (/^#p-/.test(location.hash)) { var pid = location.hash.slice(3); if (TEH_FIND(pid)) setTimeout(function () { openQV(pid); }, 400); }

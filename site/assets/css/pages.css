@@ -261,3 +261,14 @@ body.is-filtered .catalogue { padding-top: 0; }
   .enq__done { padding: 3.2rem var(--gutter); margin: 0 calc(-1 * var(--gutter)); }
 }
 
+
+/* ---------- enquiry: live submission states ---------- */
+.hp { position: absolute !important; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+.field__hint { margin: 1.2rem 0 0; font-size: 1.3rem; color: var(--c-ink-soft); }
+.form__alert { grid-column: 1 / -1; display: grid; gap: .6rem; padding: 1.8rem 2.2rem; border-left: 2px solid #A3402B; background: rgba(163, 64, 43, .06); font-size: 1.45rem; color: var(--c-ink); }
+.form__alert[hidden] { display: none; }
+.form__alert strong { font-weight: 500; }
+.form__alert p { margin: 0; color: var(--c-ink-soft); }
+.form [data-enq-submit][aria-busy="true"] { opacity: .72; cursor: progress; }
+.enq__done .enq__ref { font-family: var(--f-display); font-size: 2.6rem; letter-spacing: .04em; }
+.enq__done .note { font-size: 1.35rem; color: var(--c-ink-soft); max-width: 52rem; margin: 0; }

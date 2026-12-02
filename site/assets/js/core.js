@@ -134,15 +134,18 @@
   var write = function (items) { mem = items; try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { /* storage unavailable: keep in memory */ } emit(); };
   var listeners = [];
   function emit() { listeners.forEach(function (fn) { fn(Basket.items()); }); }
+  // never request more pieces than the studio owns (published catalogues carry `max`)
+  var cap = function (id) { var p = window.TEH_FIND && TEH_FIND(id); return p && p.max > 0 ? Math.min(999, p.max) : 999; };
+  TEH.maxQty = cap;
   var Basket = TEH.basket = {
     items: function () { return read().filter(function (i) { return window.TEH_FIND && TEH_FIND(i.id); }); },
     count: function () { return Basket.items().reduce(function (n, i) { return n + i.qty; }, 0); },
     add: function (id, qty, note) {
       var items = read(); var it = items.find(function (i) { return i.id === id; });
-      if (it) it.qty = Math.min(999, it.qty + (qty || 1)); else items.push({ id: id, qty: qty || 1, note: note || '' });
+      if (it) it.qty = Math.min(cap(id), it.qty + (qty || 1)); else items.push({ id: id, qty: Math.min(cap(id), qty || 1), note: note || '' });
       write(items);
     },
-    set: function (id, qty) { var items = read(); var it = items.find(function (i) { return i.id === id; }); if (!it) return; it.qty = Math.max(1, Math.min(999, qty | 0 || 1)); write(items); },
+    set: function (id, qty) { var items = read(); var it = items.find(function (i) { return i.id === id; }); if (!it) return; it.qty = Math.max(1, Math.min(cap(id), qty | 0 || 1)); write(items); },
     remove: function (id) { write(read().filter(function (i) { return i.id !== id; })); },
     clear: function () { write([]); },
     on: function (fn) { listeners.push(fn); }

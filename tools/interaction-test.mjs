@@ -203,10 +203,10 @@ const count = (p) => p.evaluate(() => TEH.basket.count());
   await p.fill('#f-email', 'test@example.com'); await p.check('input[name="consent"]'); await p.check('input[value="florals"]');
   await p.click('[data-enq-form] button[type="submit"]'); await wait(p, 900);
   const ok = await p.evaluate(() => { const w = document.querySelector('[data-enq-form-wrap]'); return { text: w.textContent.replace(/\s+/g, ' ').slice(0, 160), focus: document.activeElement.tagName + '#' + document.activeElement.id }; });
-  check('enquiry: valid submit shows confirmation (no network)', /thank|received|DEMO/i.test(ok.text), JSON.stringify(ok));
+  check('enquiry: valid submit shows the server confirmation with a reference', /received/i.test(ok.text) && /EH-\d{4}-[A-Z2-9]{5}/.test(ok.text), JSON.stringify(ok));
   await shot(p, 'enquiry-success');
   await p.click('[data-new]').catch(() => {}); await wait(p, 600);
-  check('enquiry: "Start a new enquiry" clears basket', (await count(p)) === 0);
+  check('enquiry: basket cleared once the enquiry is confirmed', (await count(p)) === 0);
   await p.close();
 }
 
