@@ -220,7 +220,8 @@ def _boot(tmp_path, monkeypatch, **env):
 
 
 def test_production_refuses_unsafe_configuration(tmp_path, monkeypatch):
-    for k in ('TEH_SECRET_KEY', 'TEH_DATABASE', 'TEH_ALLOW_UNMOUNTED_DATA', 'TEH_ALLOWED_HOSTS', 'RENDER_EXTERNAL_HOSTNAME'):
+    for k in ('TEH_SECRET_KEY', 'TEH_DATABASE', 'TEH_ALLOW_UNMOUNTED_DATA', 'TEH_ALLOWED_HOSTS', 'RENDER_EXTERNAL_HOSTNAME',
+              'TEH_TRUST_PROXY', 'TEH_CLIENT_IP_HEADER'):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv('TEH_ADMIN_PASSWORD', PASSWORD)
     monkeypatch.setenv('TEH_SEED_DEMO', '0')
@@ -235,10 +236,16 @@ def test_production_refuses_unsafe_configuration(tmp_path, monkeypatch):
     # no known public host name: refused (Render supplies its own hostname, so this only trips elsewhere)
     with pytest.raises(RuntimeError, match='TEH_ALLOWED_HOSTS'):
         with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40,
-                   TEH_DATABASE=str(tmp_path / 'prod.sqlite3'), TEH_ALLOW_UNMOUNTED_DATA='1'):
+                   TEH_DATABASE=str(tmp_path / 'prod.sqlite3'), TEH_ALLOW_UNMOUNTED_DATA='1', TEH_TRUST_PROXY='1'):
+            pass
+    # behind Render's proxy the client address must come from the proxy, never from visitor-written headers
+    monkeypatch.delenv('TEH_TRUST_PROXY')
+    with pytest.raises(RuntimeError, match='TEH_TRUST_PROXY'):
+        with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40, TEH_DATABASE=str(tmp_path / 'prod.sqlite3'),
+                   TEH_ALLOW_UNMOUNTED_DATA='1', RENDER_EXTERNAL_HOSTNAME='testserver'):
             pass
     with _boot(tmp_path, monkeypatch, TEH_ENV='production', TEH_SECRET_KEY='k' * 40, TEH_DATABASE=str(tmp_path / 'prod.sqlite3'),
-               TEH_ALLOW_UNMOUNTED_DATA='1', RENDER_EXTERNAL_HOSTNAME='testserver') as c:
+               TEH_ALLOW_UNMOUNTED_DATA='1', RENDER_EXTERNAL_HOSTNAME='testserver', TEH_TRUST_PROXY='1') as c:
         assert c.get('/api/health').json()['status'] == 'ok'
 
 

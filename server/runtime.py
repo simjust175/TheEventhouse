@@ -90,6 +90,9 @@ def configuration_problems() -> list[str]:
         problems.append('TEH_SECRET_KEY must be set to at least 32 random characters.')
     if os.environ.get('TEH_SEED_DEMO', '0') == '1':
         problems.append('TEH_SEED_DEMO must be 0 in production.')
+    if not proxy_hops() and not os.environ.get('TEH_CLIENT_IP_HEADER', '').strip():
+        problems.append('TEH_TRUST_PROXY must be set (1 on Render) so client addresses come from the proxy, not from '
+                        'headers a visitor can forge; rate limits and the login lockout depend on it.')
     if not allowed_hosts():
         problems.append('TEH_ALLOWED_HOSTS must list the public host names (Render adds its own automatically).')
     if not os.environ.get('TEH_DATABASE'):
