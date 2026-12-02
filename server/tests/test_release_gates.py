@@ -438,3 +438,11 @@ def test_quotes_never_assume_vat_and_unregistered_quotes_show_no_vat(base):
     assert base.patch('/api/settings', json={'vat_rate': '0'}).json()['vat_rate'] == '0'
     assert base.patch('/api/settings', json={'vat_rate': ''}).json()['vat_rate'] == ''
     assert base.patch('/api/settings', json={'vat_rate': '120'}).status_code == 422
+
+
+def test_health_reports_the_deployed_commit(base, monkeypatch):
+    for k in ('RENDER_GIT_COMMIT', 'TEH_COMMIT'):
+        monkeypatch.delenv(k, raising=False)
+    assert base.get('/api/health').json()['commit'] is None
+    monkeypatch.setenv('RENDER_GIT_COMMIT', '2bafb74c0ffee1234567890abcdef1234567890a')
+    assert base.get('/api/health').json()['commit'] == '2bafb74c0ffe'

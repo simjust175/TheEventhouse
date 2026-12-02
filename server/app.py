@@ -99,7 +99,8 @@ def health():
     with connect() as c:
         live = catalogue.live_publication(c)
     return {'status': 'ok', 'app': 'event-house', 'public_intake_enabled': public.intake_enabled(),
-            'catalogue_version': live['version'] if live else 0, 'owner_alerts_configured': notify.configured()}
+            'catalogue_version': live['version'] if live else 0, 'owner_alerts_configured': notify.configured(),
+            'commit': (os.environ.get('RENDER_GIT_COMMIT') or os.environ.get('TEH_COMMIT') or '')[:12] or None}
 
 
 @app.get('/api/system/check')

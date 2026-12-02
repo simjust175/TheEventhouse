@@ -10,7 +10,9 @@ services:
     runtime: python
     plan: starter            # smallest paid plan; disks need a paid instance
     region: frankfurt        # closest Render region to Switzerland
-    branch: main             # deploy only reviewed, merged code
+    # Staging rehearsal deploys the reviewed PR #1 branch. After the owner approves the merge for production,
+    # change this to main (and redeploy) so only merged code goes live. /api/health reports the deployed commit.
+    branch: feat/client-acceptance-core
     autoDeploy: false        # deploys are triggered by hand after review
     buildCommand: pip install --no-cache-dir -r server/requirements.txt
     # One worker: SQLite, the in-process login throttle and the alert retry thread assume a single process.
