@@ -11,6 +11,7 @@
 // Writes <out>/results.json (per-step summary, commit, base) and screenshots.
 import { chromium, request as pwRequest } from 'playwright-core';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d; };
 const flag = (k) => process.argv.includes(k);
@@ -30,7 +31,7 @@ const results = [], errors = [], pending = { 1: [], 2: [], 3: [], 4: [], 5: [], 
 let STEP = 0;
 const step = (n) => { STEP = n; };
 const check = (name, ok, detail = '') => { results.push({ step: STEP, name, ok: !!ok, detail: String(detail).slice(0, 300) }); console.log(`[${STEP}] ` + (ok ? 'PASS ' : 'FAIL ') + name + (detail && !ok ? '  — ' + String(detail).slice(0, 300) : '')); };
-const todo = (n, text) => { pending[n].push(text); console.log(`[${n}] TODO ${text}`); };
+const todo = (n, text) => { if (pending[n].includes(text)) return; pending[n].push(text); console.log(`[${n}] TODO ${text}`); };
 const stamp = Date.now().toString(36);
 const browser = await chromium.launch({ executablePath: CHROME });
 
@@ -232,7 +233,7 @@ async function spamCheck() {
   step(4);
   const email = `held.${stamp}@example.test`;
   const token = (await (await api.get('api/public/enquiry-token')).json()).token;
-  const r = await api.post('api/public/enquiries', { headers: { 'Idempotency-Key': 'spam-' + stamp }, data: {
+  const r = await api.post('api/public/enquiries', { headers: { 'Idempotency-Key': randomUUID() }, data: {
     name: 'Held Sender', email, phone: '', type: 'other', date: '', guests: '', consent: true, message: 'cheap offers',
     privacy_version: 'draft-2026-12', items: [], website: 'https://spam.example', form_token: token } });
   const body = await r.json();
@@ -492,7 +493,7 @@ async function rateLimitCheck() {
   let limited = null;
   for (let i = 0; i < 25 && !limited; i++) {
     const token = (await (await api.get('api/public/enquiry-token')).json()).token;
-    const r = await api.post('api/public/enquiries', { headers: { 'Idempotency-Key': `limit-${stamp}-${i}`, 'X-Forwarded-For': `198.51.100.${i}` }, data: {
+    const r = await api.post('api/public/enquiries', { headers: { 'Idempotency-Key': randomUUID(), 'X-Forwarded-For': `198.51.100.${i}` }, data: {
       name: 'Limit Probe', email: `limit.${stamp}@example.test`, phone: '', type: 'other', date: '', guests: '', consent: true,
       message: 'rate limit probe', privacy_version: 'draft-2026-12', items: [], website: 'probe', form_token: token } });
     if (r.status() === 429) limited = { attempt: i + 1, body: await r.json() };
